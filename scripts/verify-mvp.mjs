@@ -23,6 +23,7 @@ const checks = [
   fileExists("docs/supabase-setup.md"),
   fileExists("docs/verification.md"),
   fileExists("docs/vercel-deployment.md"),
+  fileExists("scripts/clean-next-cache.mjs"),
   fileExists("scripts/capture-ui-screenshots.mjs"),
   fileExists("scripts/verify-browser-workflow.mjs"),
   fileExists("scripts/verify-backup-format.mjs"),
@@ -38,6 +39,7 @@ const checks = [
   packageHas("typescript", "devDependencies"),
   packageHas("tailwindcss", "devDependencies"),
   packageHas("@supabase/supabase-js", "optionalDependencies"),
+  packageScriptHas("build", "scripts/clean-next-cache.mjs"),
   sourceHas(".gitattributes", [
     "* text=auto eol=lf",
     "*.png binary"
@@ -216,6 +218,7 @@ const checks = [
     "optionalDependencies",
     "loads it dynamically",
     "Optional Future Supabase Sync",
+    "clears the generated `.next` directory",
     "GitHub Portfolio Handoff",
     "docs/github-portfolio.md",
     "beyond-the-scoreline-backup-*.json"
@@ -275,6 +278,12 @@ const checks = [
     "--window-size",
     "--screenshot",
     "getHeadlessBrowserFlags"
+  ]),
+  sourceHas("scripts/clean-next-cache.mjs", [
+    ".next",
+    "assertInsideWorkspace",
+    "Cleaned .next build directory",
+    "Close any running Next.js server"
   ]),
   sourceHas("scripts/verify-browser-workflow.mjs", [
     "Workflow QA",
@@ -378,6 +387,7 @@ const checks = [
     "dynamic loader",
     "Backup Data",
     "Restore Data",
+    ".next` build-cache cleanup",
     "GitHub portfolio handoff",
     "backup-file ignore rule",
     "Scalable architecture",
@@ -393,6 +403,7 @@ const checks = [
     "Backup and restore",
     "GitHub portfolio handoff",
     "GitHub portfolio readiness",
+    "clears generated `.next` output",
     "Optional cloud readiness",
     "SDK is not a regular app dependency",
     "npm run verify:release"
@@ -426,6 +437,18 @@ function packageHas(packageName, section = "dependencies") {
   return {
     label: `package.json has ${section}.${packageName}`,
     ok: Boolean(packageJson[section]?.[packageName])
+  };
+}
+
+function packageScriptHas(scriptName, needle) {
+  const packageJson = JSON.parse(
+    fs.readFileSync(path.join(root, "package.json"), "utf8")
+  );
+  const script = packageJson.scripts?.[scriptName] ?? "";
+
+  return {
+    label: `package.json script ${scriptName} includes ${needle}`,
+    ok: script.includes(needle)
   };
 }
 

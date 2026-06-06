@@ -22,6 +22,7 @@ Current local evidence proves:
 - The offline verifier proves the normal app import graph excludes Supabase/network/font dependencies and localStorage load/save/reset works in a mocked browser environment.
 - The cloud-readiness verifier proves the optional future Supabase/Vercel contract without credentials while confirming Supabase stays out of normal local usage and the SDK is not a regular app dependency.
 - The GitHub portfolio handoff explains how to verify, initialize, commit, and push the local-first project while keeping personal backups and credentials out of Git.
+- The production build script clears generated `.next` output before building to reduce stale-cache and Windows/OneDrive lock issues during repeated local verification.
 - The production app serves over HTTP.
 - The rendered browser workflow confirms Backup Data and Restore Data are visible, creates a categorized video idea, verifies rendered search/category/status filters, moves the idea from Idea to Research in the Production Tracker, generates a script, generates 20 title options, verifies selected-title state, generates thumbnail concepts, verifies the thumbnail save toggle, saves analytics, publishes the idea, verifies rendered analytics totals for views, watch time, CTR, and upload frequency, downloads a JSON backup containing that idea, restores that downloaded backup through the Restore Data file input, checks tracker and analytics views, and verifies local persistence after reload.
 - Desktop and mobile screenshots are captured from the production app.

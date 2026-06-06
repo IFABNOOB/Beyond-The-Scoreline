@@ -126,6 +126,8 @@ Run a production build and smoke test the served app:
 npm run verify:prod
 ```
 
+`npm run build` clears the generated `.next` directory first. This keeps repeated local builds reliable on Windows and OneDrive-backed folders where old build files can occasionally remain locked.
+
 Capture desktop and mobile screenshots from the production app with a local Chrome or Edge install:
 
 ```bash

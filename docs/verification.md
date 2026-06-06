@@ -19,6 +19,7 @@ This command checks:
 - Optional future cloud contract check without credentials
 - Optional Supabase SDK dependency and dynamic-loader boundary
 - GitHub portfolio handoff guidance and backup-file ignore rule
+- `.next` build-cache cleanup before production builds
 - ESLint
 - TypeScript
 - Production build
