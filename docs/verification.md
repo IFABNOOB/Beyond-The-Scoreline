@@ -20,6 +20,7 @@ This command checks:
 - Optional Supabase SDK dependency and dynamic-loader boundary
 - GitHub portfolio handoff guidance and backup-file ignore rule
 - `.next` build-cache cleanup before production builds
+- Stable tracked Next type declarations while generated `next-env.d.ts` stays ignored
 - ESLint
 - TypeScript
 - Production build

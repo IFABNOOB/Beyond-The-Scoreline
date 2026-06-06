@@ -14,6 +14,7 @@ const checks = [
   fileExists("lib/supabase-repository.ts"),
   fileExists("lib/duration.ts"),
   fileExists("lib/workspace.ts"),
+  fileExists("types/next.d.ts"),
   fileExists("supabase/schema.sql"),
   fileExists("vercel.json"),
   fileExists("docs/architecture.md"),
@@ -48,6 +49,7 @@ const checks = [
     "node_modules/",
     ".next/",
     ".env*.local",
+    "next-env.d.ts",
     ".vercel/",
     ".qa-screenshots/",
     ".qa-workflow/",
@@ -199,6 +201,10 @@ const checks = [
     "create or replace function public.handle_new_user"
   ]),
   sourceHas("vercel.json", ["nextjs", "npm run build"]),
+  sourceHas("types/next.d.ts", [
+    '/// <reference types="next" />',
+    '/// <reference types="next/image-types/global" />'
+  ]),
   sourceHas("README.md", [
     "Local-only by default",
     "optional dependency",
@@ -219,6 +225,7 @@ const checks = [
     "loads it dynamically",
     "Optional Future Supabase Sync",
     "clears the generated `.next` directory",
+    "types/next.d.ts",
     "GitHub Portfolio Handoff",
     "docs/github-portfolio.md",
     "beyond-the-scoreline-backup-*.json"
@@ -388,6 +395,7 @@ const checks = [
     "Backup Data",
     "Restore Data",
     ".next` build-cache cleanup",
+    "Stable tracked Next type declarations",
     "GitHub portfolio handoff",
     "backup-file ignore rule",
     "Scalable architecture",
@@ -404,6 +412,7 @@ const checks = [
     "GitHub portfolio handoff",
     "GitHub portfolio readiness",
     "clears generated `.next` output",
+    "types/next.d.ts",
     "Optional cloud readiness",
     "SDK is not a regular app dependency",
     "npm run verify:release"

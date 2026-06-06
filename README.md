@@ -128,6 +128,8 @@ npm run verify:prod
 
 `npm run build` clears the generated `.next` directory first. This keeps repeated local builds reliable on Windows and OneDrive-backed folders where old build files can occasionally remain locked.
 
+Next.js may regenerate `next-env.d.ts` differently in dev and production build modes, so that file is intentionally ignored. Stable Next type references live in `types/next.d.ts`.
+
 Capture desktop and mobile screenshots from the production app with a local Chrome or Edge install:
 
 ```bash

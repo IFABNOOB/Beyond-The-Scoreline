@@ -9,6 +9,7 @@ dist/
 
 *.log
 *.tsbuildinfo
+next-env.d.ts
 beyond-the-scoreline-backup-*.json
 
 .vercel/
