@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+dist/
+
+.env
+.env*.local
+!.env.example
+
+*.log
+*.tsbuildinfo
+beyond-the-scoreline-backup-*.json
+
+.vercel/
+.qa-screenshots/
+.qa-workflow/
+.DS_Store
