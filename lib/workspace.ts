@@ -42,9 +42,14 @@ const statusRank = new Map(
 
 const emptyMetrics: VideoMetrics = {
   views: 0,
+  likes: 0,
+  comments: 0,
   watchTimeHours: 0,
   ctr: 0,
-  averageViewDurationSeconds: 0
+  averageViewDurationSeconds: 0,
+  impressions: 0,
+  subscribersGained: 0,
+  source: "manual"
 };
 
 export function filterIdeas({
@@ -175,6 +180,10 @@ export function applyProductionTransition(
         updatedIdea.status === "Published" && !updatedIdea.publishedAt
           ? timestamp
           : updatedIdea.publishedAt,
+      uploadedAt:
+        updatedIdea.status === "Uploaded" && !updatedIdea.uploadedAt
+          ? timestamp
+          : updatedIdea.uploadedAt,
       productionEvents: [
         statusEvent,
         ...(updatedIdea.productionEvents ?? previousIdea.productionEvents ?? [])
@@ -198,12 +207,18 @@ export function parseSourceLines(value: string) {
 export function sanitizeMetrics(metrics: VideoMetrics): VideoMetrics {
   return {
     views: Math.max(0, Math.round(normalizeMetric(metrics.views))),
+    likes: Math.max(0, Math.round(normalizeMetric(metrics.likes))),
+    comments: Math.max(0, Math.round(normalizeMetric(metrics.comments))),
     watchTimeHours: roundTo(normalizeMetric(metrics.watchTimeHours), 2),
     ctr: roundTo(normalizeMetric(metrics.ctr), 2),
     averageViewDurationSeconds: Math.max(
       0,
       Math.round(normalizeMetric(metrics.averageViewDurationSeconds))
-    )
+    ),
+    impressions: Math.max(0, Math.round(normalizeMetric(metrics.impressions))),
+    subscribersGained: Math.max(0, Math.round(normalizeMetric(metrics.subscribersGained))),
+    source: "manual",
+    updatedAt: new Date().toISOString()
   };
 }
 

@@ -24,6 +24,9 @@ const requiredTables = {
     "target_duration_minutes numeric(4,1) not null default 10.0",
     "published_url text",
     "published_at timestamptz",
+    "uploaded_at timestamptz",
+    "youtube_video_id text",
+    "youtube_title text",
     "search_vector tsvector"
   ],
   script_drafts: [
@@ -64,9 +67,14 @@ const requiredTables = {
     "user_id uuid not null references auth.users(id) on delete cascade",
     "idea_id bigint not null references public.video_ideas(id) on delete cascade",
     "views integer not null default 0 check (views >= 0)",
+    "likes integer not null default 0 check (likes >= 0)",
+    "comments integer not null default 0 check (comments >= 0)",
     "watch_time_hours numeric(10,2) not null default 0 check (watch_time_hours >= 0)",
     "ctr numeric(5,2) not null default 0 check (ctr >= 0)",
     "average_view_duration_seconds integer not null default 0 check (average_view_duration_seconds >= 0)",
+    "impressions integer not null default 0 check (impressions >= 0)",
+    "subscribers_gained integer not null default 0 check (subscribers_gained >= 0)",
+    "source text not null default 'manual' check (source in ('manual', 'youtube'))",
     "recorded_at timestamptz not null default now()"
   ]
 };

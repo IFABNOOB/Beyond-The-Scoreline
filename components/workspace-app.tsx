@@ -52,7 +52,11 @@ import {
   type ProductionEvent,
   type ProductionStatus,
   type VideoIdea,
-  type VideoMetrics
+  type VideoMetrics,
+  type YouTubeChannelAnalytics,
+  type YouTubeConnectionStatus,
+  type YouTubeSyncResponse,
+  type YouTubeSyncedVideo
 } from "@/lib/types";
 import {
   applyProductionTransition,
@@ -90,6 +94,7 @@ const statusTone: Record<ProductionStatus, string> = {
   Voiceover: "bg-[#eef1ff] text-[#3442a5] border-[#dfe4ff]",
   Editing: "bg-[#fff0ed] text-[#a13b27] border-[#ffd9d0]",
   Thumbnail: "bg-[#f1edff] text-[#6140a8] border-[#e4dafd]",
+  Uploaded: "bg-[#eaf6ff] text-[#0f5c86] border-[#cfeafd]",
   Published: "bg-[#e7f8ed] text-[#126144] border-[#cfeedd]"
 };
 
@@ -97,6 +102,11 @@ const priorityTone: Record<Priority, string> = {
   Low: "text-ink-500",
   Medium: "text-[#8a5a00]",
   High: "text-[#a13b27]"
+};
+
+const initialYouTubeStatus: YouTubeConnectionStatus = {
+  configured: false,
+  connected: false
 };
 
 export function WorkspaceApp() {
@@ -108,6 +118,15 @@ export function WorkspaceApp() {
   const [categoryFilter, setCategoryFilter] = useState<IdeaCategory | "All">("All");
   const [statusFilter, setStatusFilter] = useState<ProductionStatus | "All">("All");
   const [newIdea, setNewIdea] = useState<NewIdeaState>(emptyNewIdea);
+  const [youtubeChannel, setYoutubeChannel] =
+    useState<YouTubeChannelAnalytics>();
+  const [youtubeStatus, setYoutubeStatus] =
+    useState<YouTubeConnectionStatus>(initialYouTubeStatus);
+  const [youtubeVideos, setYoutubeVideos] = useState<YouTubeSyncedVideo[]>([]);
+  const [youtubeMessage, setYoutubeMessage] = useState(
+    "YouTube connection not checked yet."
+  );
+  const [youtubeSyncing, setYoutubeSyncing] = useState(false);
   const [dataMessage, setDataMessage] = useState(
     "Local data autosaves in this browser."
   );
@@ -116,6 +135,7 @@ export function WorkspaceApp() {
     const timer = window.setTimeout(() => {
       const state = loadWorkspaceState();
       setIdeas(state.ideas);
+      setYoutubeChannel(state.youtubeChannel);
       setSelectedIdeaId(state.ideas[0]?.id ?? "");
       setDataMessage("Local data ready. Backup any time.");
       setHydrated(true);
@@ -127,9 +147,56 @@ export function WorkspaceApp() {
 
   useEffect(() => {
     if (hydrated) {
-      saveWorkspaceState({ ideas });
+      saveWorkspaceState({ ideas, youtubeChannel });
     }
-  }, [hydrated, ideas]);
+  }, [hydrated, ideas, youtubeChannel]);
+
+  useEffect(() => {
+    if (!hydrated) {
+      return;
+    }
+
+    let cancelled = false;
+    const params = new URLSearchParams(window.location.search);
+    const youtubeParam = params.get("youtube");
+    const message = params.get("message");
+
+    async function loadYouTubeStatus() {
+      try {
+        const response = await fetch("/api/youtube/status");
+        if (!response.ok) {
+          throw new Error("Unable to check YouTube connection.");
+        }
+
+        const status = (await response.json()) as YouTubeConnectionStatus;
+        if (cancelled) {
+          return;
+        }
+
+        setYoutubeStatus(status);
+        setYoutubeMessage(
+          getYouTubeUrlMessage(youtubeParam, message) ??
+            getYouTubeStatusMessage(status, youtubeChannel)
+        );
+        clearYouTubeUrlMessage(youtubeParam);
+      } catch {
+        if (!cancelled) {
+          setYoutubeStatus(initialYouTubeStatus);
+          setYoutubeMessage(
+            getYouTubeUrlMessage(youtubeParam, message) ??
+              "Manual analytics mode is ready."
+          );
+          clearYouTubeUrlMessage(youtubeParam);
+        }
+      }
+    }
+
+    loadYouTubeStatus();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, youtubeChannel]);
 
   const selectedIdea = useMemo(
     () => ideas.find((idea) => idea.id === selectedIdeaId) ?? ideas[0],
@@ -141,7 +208,10 @@ export function WorkspaceApp() {
     [categoryFilter, ideas, searchTerm, statusFilter]
   );
 
-  const analyticsSummary = useMemo(() => getAnalyticsSummary(ideas), [ideas]);
+  const analyticsSummary = useMemo(
+    () => getAnalyticsSummary(ideas, youtubeChannel),
+    [ideas, youtubeChannel]
+  );
   const statusCounts = useMemo(() => getStatusCounts(ideas), [ideas]);
   const categoryPerformance = useMemo(
     () => getCategoryPerformance(ideas),
@@ -316,14 +386,23 @@ export function WorkspaceApp() {
     }
 
     const shouldMarkPublished = Boolean(details.publishedAt);
-    const nextStatus = shouldMarkPublished ? "Published" : currentIdea.status;
+    const shouldMarkUploaded = Boolean(details.publishedUrl);
+    const nextStatus = shouldMarkPublished
+      ? "Published"
+      : shouldMarkUploaded
+        ? elevateStatus(currentIdea.status, "Uploaded")
+        : currentIdea.status;
     updateIdea(
       ideaId,
       (idea) => ({
         ...idea,
         status: nextStatus,
         publishedUrl: details.publishedUrl,
-        publishedAt: details.publishedAt
+        publishedAt: details.publishedAt,
+        uploadedAt:
+          shouldMarkUploaded && !idea.uploadedAt
+            ? new Date().toISOString()
+            : idea.uploadedAt
       }),
       "Publishing details saved"
     );
@@ -332,6 +411,8 @@ export function WorkspaceApp() {
   function handleResetDemo() {
     resetWorkspaceState();
     setIdeas(seedIdeas);
+    setYoutubeChannel(undefined);
+    setYoutubeVideos([]);
     setSelectedIdeaId(seedIdeas[0]?.id ?? "");
     setSearchTerm("");
     setCategoryFilter("All");
@@ -340,7 +421,7 @@ export function WorkspaceApp() {
   }
 
   function handleBackupData() {
-    const backupJson = serializeWorkspaceBackup(ideas);
+    const backupJson = serializeWorkspaceBackup({ ideas, youtubeChannel });
     const backupUrl = URL.createObjectURL(
       new Blob([backupJson], { type: "application/json" })
     );
@@ -361,12 +442,81 @@ export function WorkspaceApp() {
     try {
       const backup = parseWorkspaceBackup(await file.text());
       setIdeas(backup.ideas);
+      setYoutubeChannel(backup.youtubeChannel);
       setSelectedIdeaId(backup.ideas[0]?.id ?? "");
       saveWorkspaceState(backup);
       setDataMessage(`Restored ${backup.ideas.length} ideas from backup.`);
     } catch (error) {
       setDataMessage(getErrorMessage(error));
     }
+  }
+
+  function handleConnectYouTube() {
+    window.location.href = "/api/youtube/auth/start";
+  }
+
+  async function handleSyncYouTubeAnalytics() {
+    setYoutubeSyncing(true);
+    setYoutubeMessage("Syncing YouTube analytics...");
+
+    try {
+      const response = await fetch("/api/youtube/sync", { method: "POST" });
+      const payload = (await response.json()) as YouTubeSyncResponse;
+      setYoutubeStatus({
+        configured: payload.configured,
+        connected: payload.connected
+      });
+
+      if (!response.ok || payload.error) {
+        throw new Error(payload.error ?? "YouTube sync failed.");
+      }
+
+      const lastSyncedAt = payload.lastSyncedAt ?? new Date().toISOString();
+      const merged = mergeYouTubeVideosIntoIdeas(
+        ideas,
+        payload.videos,
+        lastSyncedAt
+      );
+
+      setYoutubeChannel(payload.channel);
+      setYoutubeVideos(payload.videos);
+      setIdeas(merged.ideas);
+      setDataMessage(
+        `Synced ${payload.videos.length} YouTube videos. ${merged.matchedCount} matched to ideas.`
+      );
+      setYoutubeMessage(`Last synced at ${formatDateTime(lastSyncedAt)}.`);
+    } catch (error) {
+      setYoutubeMessage(getErrorMessage(error));
+    } finally {
+      setYoutubeSyncing(false);
+    }
+  }
+
+  async function handleDisconnectYouTube() {
+    try {
+      await fetch("/api/youtube/disconnect", { method: "POST" });
+      setYoutubeStatus((current) => ({ ...current, connected: false }));
+      setYoutubeMessage("YouTube disconnected. Synced snapshots stay local.");
+    } catch (error) {
+      setYoutubeMessage(getErrorMessage(error));
+    }
+  }
+
+  function handleMatchYouTubeVideo(videoId: string, ideaId: string) {
+    const video = youtubeVideos.find((item) => item.videoId === videoId);
+    if (!video) {
+      return;
+    }
+
+    const lastSyncedAt = youtubeChannel?.lastSyncedAt ?? new Date().toISOString();
+
+    setIdeas((currentIdeas) =>
+      currentIdeas.map((idea) =>
+        idea.id === ideaId ? applyYouTubeVideoToIdea(idea, video, lastSyncedAt) : idea
+      )
+    );
+    setSelectedIdeaId(ideaId);
+    setDataMessage(`Matched "${video.title}" to an idea.`);
   }
 
   return (
@@ -451,6 +601,15 @@ export function WorkspaceApp() {
                   categoryPerformance={categoryPerformance}
                   ideas={ideas}
                   summary={analyticsSummary}
+                  youtubeChannel={youtubeChannel}
+                  youtubeMessage={youtubeMessage}
+                  youtubeStatus={youtubeStatus}
+                  youtubeSyncing={youtubeSyncing}
+                  youtubeVideos={youtubeVideos}
+                  onConnectYouTube={handleConnectYouTube}
+                  onDisconnectYouTube={handleDisconnectYouTube}
+                  onMatchYouTubeVideo={handleMatchYouTubeVideo}
+                  onSyncYouTubeAnalytics={handleSyncYouTubeAnalytics}
                 />
               )}
             </div>
@@ -1145,7 +1304,7 @@ function ProductionTrackerView({
     <Panel>
       <PanelHeader icon={ListChecks} title="Production Tracker" />
       <div className="mt-4 overflow-x-auto pb-2 scrollbar-soft">
-        <div className="grid min-w-[980px] grid-cols-7 gap-3">
+        <div className="grid min-w-[1120px] grid-cols-8 gap-3">
           {PRODUCTION_STATUSES.map((status) => {
             const stageIdeas = ideas.filter((idea) => idea.status === status);
             return (
@@ -1203,114 +1362,391 @@ function ProductionTrackerView({
 function AnalyticsDashboardView({
   categoryPerformance,
   ideas,
-  summary
+  summary,
+  youtubeChannel,
+  youtubeMessage,
+  youtubeStatus,
+  youtubeSyncing,
+  youtubeVideos,
+  onConnectYouTube,
+  onDisconnectYouTube,
+  onMatchYouTubeVideo,
+  onSyncYouTubeAnalytics
 }: {
   categoryPerformance: ReturnType<typeof getCategoryPerformance>;
   ideas: VideoIdea[];
   summary: ReturnType<typeof getAnalyticsSummary>;
+  youtubeChannel?: YouTubeChannelAnalytics;
+  youtubeMessage: string;
+  youtubeStatus: YouTubeConnectionStatus;
+  youtubeSyncing: boolean;
+  youtubeVideos: YouTubeSyncedVideo[];
+  onConnectYouTube: () => void;
+  onDisconnectYouTube: () => void;
+  onMatchYouTubeVideo: (videoId: string, ideaId: string) => void;
+  onSyncYouTubeAnalytics: () => void;
 }) {
   const published = ideas
-    .filter((idea) => idea.status === "Published")
+    .filter((idea) => idea.status === "Published" || idea.publishedAt)
     .sort(
       (a, b) =>
         new Date(b.publishedAt ?? 0).getTime() -
         new Date(a.publishedAt ?? 0).getTime()
     );
+  const matchedVideoIds = new Set(
+    ideas
+      .map((idea) => idea.youtubeVideoId)
+      .filter((videoId): videoId is string => Boolean(videoId))
+  );
+  const unmatchedVideos = youtubeVideos.filter(
+    (video) => !matchedVideoIds.has(video.videoId)
+  );
 
   return (
     <Panel>
-      <PanelHeader icon={BarChart3} title="Analytics Dashboard" />
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <PanelHeader
+        icon={BarChart3}
+        title="Analytics Dashboard"
+        value={
+          summary.lastSyncedAt
+            ? `Last synced ${formatDateTime(summary.lastSyncedAt)}`
+            : "Manual mode"
+        }
+      />
+
+      <YouTubeConnectionPanel
+        channel={youtubeChannel}
+        message={youtubeMessage}
+        status={youtubeStatus}
+        syncing={youtubeSyncing}
+        onConnect={onConnectYouTube}
+        onDisconnect={onDisconnectYouTube}
+        onSync={onSyncYouTubeAnalytics}
+      />
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile
-          label="Views"
+          label="Subscribers"
+          testId="analytics-subscribers-stat"
+          value={formatCompact(summary.totalSubscribers)}
+        />
+        <StatTile
+          label="Total views"
           testId="analytics-views-stat"
           value={formatCompact(summary.totalViews)}
         />
         <StatTile
-          label="Watch time"
-          testId="analytics-watch-time-stat"
-          value={`${Math.round(summary.totalWatchTime)}h`}
-        />
-        <StatTile
-          label="CTR"
+          label="Average CTR"
           testId="analytics-ctr-stat"
           value={`${summary.averageCtr.toFixed(1)}%`}
         />
         <StatTile
-          label="Uploads/month"
-          testId="analytics-uploads-month-stat"
-          value={String(summary.uploadedThisMonth)}
-        />
-        <StatTile
-          label="Uploads/week"
-          testId="analytics-uploads-week-stat"
-          value={summary.uploadsPerWeek.toFixed(1)}
+          label="Average watch duration"
+          testId="analytics-average-duration-stat"
+          value={formatDuration(summary.averageViewDurationSeconds)}
         />
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <div className="rounded-lg border border-line bg-[#f8faf7] p-4">
-          <h3 className="text-sm font-semibold text-ink-950">Upload Frequency</h3>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <MetricBlock
-              label="Last 30 days"
-              value={String(summary.uploadedLast30Days)}
-            />
-            <MetricBlock
-              label="Weekly pace"
-              value={`${summary.uploadsPerWeek.toFixed(1)}/wk`}
-            />
-            <MetricBlock
-              label="Latest"
-              value={summary.latestUploadAt ? formatShortDate(summary.latestUploadAt) : "-"}
-            />
-          </div>
-        </div>
+        <InsightTile
+          label="Best performing video"
+          value={summary.bestPerformingVideo?.title ?? "-"}
+          detail={
+            summary.bestPerformingVideo
+              ? `${formatCompact(summary.bestPerformingVideo.metrics.views)} views`
+              : "No published videos yet"
+          }
+          testId="analytics-best-video"
+        />
+        <InsightTile
+          label="Latest published video"
+          value={summary.latestPublishedVideo?.title ?? "-"}
+          detail={
+            summary.latestPublishedVideo?.publishedAt
+              ? formatShortDate(summary.latestPublishedVideo.publishedAt)
+              : "No publish date yet"
+          }
+          testId="analytics-latest-video"
+        />
+      </div>
 
-        <div className="rounded-lg border border-line bg-[#f8faf7] p-4">
-          <h3 className="text-sm font-semibold text-ink-950">Category Performance</h3>
-          <div className="mt-3 space-y-3">
-            {categoryPerformance.map((item) => (
-              <div key={item.category}>
-                <div className="mb-1 flex items-center justify-between text-sm">
-                  <span className="font-medium text-ink-700">{item.category}</span>
-                  <span className="text-ink-500">{formatCompact(item.views)}</span>
-                </div>
-                <div className="h-2 rounded-full bg-[#dfe8e2]">
-                  <div
-                    className="h-full rounded-full bg-pitch-600"
-                    style={{
-                      width: `${Math.max(8, Math.min(100, item.views / 450))}%`
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <ViewsOverTimeChart points={summary.viewsOverTime} />
+        <PerformanceByPillar categoryPerformance={categoryPerformance} />
+
+        <YouTubeMatchingPanel
+          ideas={ideas}
+          unmatchedVideos={unmatchedVideos}
+          onMatchYouTubeVideo={onMatchYouTubeVideo}
+        />
 
         <div className="rounded-lg border border-line bg-[#f8faf7] p-4">
           <h3 className="text-sm font-semibold text-ink-950">Published Videos</h3>
-          <div className="mt-3 space-y-2">
-            {published.map((idea) => (
-              <div
-                key={idea.id}
-                className="grid gap-2 rounded-md border border-line bg-white p-3 sm:grid-cols-[minmax(0,1fr)_78px_80px_70px]"
-              >
-                <p className="min-w-0 text-sm font-semibold text-ink-950">
-                  {idea.title}
-                </p>
-                <p className="text-sm text-ink-500">
-                  {idea.publishedAt ? formatShortDate(idea.publishedAt) : "-"}
-                </p>
-                <p className="text-sm text-ink-500">{formatCompact(idea.metrics.views)}</p>
-                <p className="text-sm text-pitch-700">{idea.metrics.ctr.toFixed(1)}%</p>
-              </div>
-            ))}
-          </div>
+          {published.length > 0 ? (
+            <div className="mt-3 space-y-2">
+              {published.map((idea) => (
+                <div
+                  key={idea.id}
+                  className="grid gap-2 rounded-md border border-line bg-white p-3 sm:grid-cols-[minmax(0,1fr)_82px_82px_70px_78px]"
+                >
+                  <p className="min-w-0 text-sm font-semibold text-ink-950">
+                    {idea.youtubeTitle ?? idea.title}
+                  </p>
+                  <p className="text-sm text-ink-500">
+                    {idea.publishedAt ? formatShortDate(idea.publishedAt) : "-"}
+                  </p>
+                  <p className="text-sm text-ink-500">
+                    {formatCompact(idea.metrics.views)}
+                  </p>
+                  <p className="text-sm text-pitch-700">
+                    {idea.metrics.ctr.toFixed(1)}%
+                  </p>
+                  <span className={cn(
+                    "h-fit rounded-md border px-2 py-1 text-center text-[11px] font-semibold",
+                    idea.metrics.source === "youtube"
+                      ? "border-pitch-100 bg-pitch-100 text-pitch-700"
+                      : "border-line bg-white text-ink-500"
+                  )}>
+                    {idea.metrics.source === "youtube" ? "Synced" : "Manual"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <EmptyState
+              icon={BarChart3}
+              title="No published analytics yet"
+              body="Manual entries and matched YouTube videos will appear here."
+            />
+          )}
         </div>
       </div>
     </Panel>
+  );
+}
+
+function YouTubeConnectionPanel({
+  channel,
+  message,
+  onConnect,
+  onDisconnect,
+  onSync,
+  status,
+  syncing
+}: {
+  channel?: YouTubeChannelAnalytics;
+  message: string;
+  onConnect: () => void;
+  onDisconnect: () => void;
+  onSync: () => void;
+  status: YouTubeConnectionStatus;
+  syncing: boolean;
+}) {
+  return (
+    <div
+      className="mt-4 rounded-lg border border-line bg-[#f8faf7] p-4"
+      data-testid="youtube-connection-panel"
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-ink-950 text-white">
+            <Youtube className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-ink-950">YouTube Tracking</p>
+            <p className="mt-1 text-sm leading-6 text-ink-500">{message}</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {!status.connected ? (
+            <button
+              className="flex h-9 items-center justify-center gap-2 rounded-md bg-ink-950 px-3 text-xs font-semibold text-white hover:bg-ink-900 disabled:cursor-not-allowed disabled:bg-ink-300"
+              data-testid="youtube-connect-button"
+              disabled={!status.configured}
+              type="button"
+              onClick={onConnect}
+            >
+              <Youtube className="h-3.5 w-3.5" aria-hidden="true" />
+              Connect YouTube
+            </button>
+          ) : (
+            <button
+              className="flex h-9 items-center justify-center gap-2 rounded-md bg-pitch-700 px-3 text-xs font-semibold text-white hover:bg-pitch-600 disabled:cursor-wait disabled:bg-pitch-300"
+              data-testid="youtube-sync-button"
+              disabled={syncing}
+              type="button"
+              onClick={onSync}
+            >
+              <RefreshCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              {syncing ? "Syncing" : "Sync YouTube Analytics"}
+            </button>
+          )}
+          {status.connected ? (
+            <button
+              className="flex h-9 items-center justify-center gap-2 rounded-md border border-line bg-white px-3 text-xs font-semibold text-ink-700 hover:bg-white"
+              type="button"
+              onClick={onDisconnect}
+            >
+              Disconnect
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="mt-3 grid gap-2 sm:grid-cols-3">
+        <MetricBlock label="Channel" value={channel?.title ?? "-"} />
+        <MetricBlock
+          label="Last synced at"
+          value={channel?.lastSyncedAt ? formatDateTime(channel.lastSyncedAt) : "-"}
+        />
+        <MetricBlock
+          label="Data source"
+          value={status.connected ? "YouTube API" : "Manual fallback"}
+        />
+      </div>
+    </div>
+  );
+}
+
+function ViewsOverTimeChart({
+  points
+}: {
+  points: Array<{ date: string; views: number }>;
+}) {
+  const visiblePoints = points.slice(-12);
+  const maxViews = Math.max(1, ...visiblePoints.map((point) => point.views));
+
+  return (
+    <div className="rounded-lg border border-line bg-[#f8faf7] p-4">
+      <h3 className="text-sm font-semibold text-ink-950">Views Over Time</h3>
+      {visiblePoints.length > 0 ? (
+        <div className="mt-3 flex h-48 items-end gap-2">
+          {visiblePoints.map((point) => (
+            <div key={point.date} className="flex min-w-0 flex-1 flex-col items-center gap-2">
+              <div className="flex h-36 w-full items-end rounded-md bg-white">
+                <div
+                  className="w-full rounded-md bg-pitch-600"
+                  style={{
+                    height: `${Math.max(8, (point.views / maxViews) * 100)}%`
+                  }}
+                  title={`${formatCompact(point.views)} views`}
+                />
+              </div>
+              <span className="w-full truncate text-center text-[11px] text-ink-500">
+                {formatShortDate(point.date)}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          icon={BarChart3}
+          title="No view history yet"
+          body="Synced daily views and manual published entries will appear here."
+        />
+      )}
+    </div>
+  );
+}
+
+function PerformanceByPillar({
+  categoryPerformance
+}: {
+  categoryPerformance: ReturnType<typeof getCategoryPerformance>;
+}) {
+  const maxViews = Math.max(1, ...categoryPerformance.map((item) => item.views));
+
+  return (
+    <div className="rounded-lg border border-line bg-[#f8faf7] p-4">
+      <h3 className="text-sm font-semibold text-ink-950">Performance by Content Pillar</h3>
+      {categoryPerformance.length > 0 ? (
+        <div className="mt-3 space-y-3">
+          {categoryPerformance.map((item) => (
+            <div key={item.category}>
+              <div className="mb-1 flex items-center justify-between gap-3 text-sm">
+                <span className="font-medium text-ink-700">{item.category}</span>
+                <span className="shrink-0 text-ink-500">
+                  {formatCompact(item.views)}
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-[#dfe8e2]">
+                <div
+                  className="h-full rounded-full bg-pitch-600"
+                  style={{
+                    width: `${Math.max(8, (item.views / maxViews) * 100)}%`
+                  }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          icon={Target}
+          title="No pillar performance yet"
+          body="Published videos with manual or synced metrics will appear here."
+        />
+      )}
+    </div>
+  );
+}
+
+function YouTubeMatchingPanel({
+  ideas,
+  onMatchYouTubeVideo,
+  unmatchedVideos
+}: {
+  ideas: VideoIdea[];
+  onMatchYouTubeVideo: (videoId: string, ideaId: string) => void;
+  unmatchedVideos: YouTubeSyncedVideo[];
+}) {
+  const matchableIdeas = ideas.filter((idea) => !idea.youtubeVideoId);
+
+  return (
+    <div className="rounded-lg border border-line bg-[#f8faf7] p-4">
+      <h3 className="text-sm font-semibold text-ink-950">YouTube Video Matching</h3>
+      {unmatchedVideos.length > 0 ? (
+        <div className="mt-3 space-y-2">
+          {unmatchedVideos.map((video) => (
+            <div
+              key={video.videoId}
+              className="grid gap-2 rounded-md border border-line bg-white p-3 sm:grid-cols-[minmax(0,1fr)_180px]"
+            >
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-ink-950">
+                  {video.title}
+                </p>
+                <p className="mt-1 text-xs text-ink-500">
+                  {formatCompact(video.views)} views
+                </p>
+              </div>
+              <select
+                className="h-9 rounded-md border border-line bg-white px-2 text-xs text-ink-700"
+                defaultValue=""
+                onChange={(event) => {
+                  if (event.target.value) {
+                    onMatchYouTubeVideo(video.videoId, event.target.value);
+                  }
+                }}
+              >
+                <option value="">Match idea</option>
+                {matchableIdeas.map((idea) => (
+                  <option key={idea.id} value={idea.id}>
+                    {idea.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          icon={Youtube}
+          title="No unmatched synced videos"
+          body="New YouTube uploads that do not auto-match will appear here."
+        />
+      )}
+    </div>
   );
 }
 
@@ -1559,7 +1995,7 @@ function ProductionHistory({ events }: { events: ProductionEvent[] }) {
   const latestEvents = events.slice(0, 5);
 
   return (
-    <div className="mt-4 border-t border-line pt-4" data-testid="analytics-input">
+    <div className="mt-4 border-t border-line pt-4" data-testid="production-history">
       <h3 className="text-sm font-semibold text-ink-950">Production History</h3>
       {latestEvents.length > 0 ? (
         <div className="mt-3 space-y-2">
@@ -1600,9 +2036,16 @@ function AnalyticsInput({
   const [metricsDraft, setMetricsDraft] = useState(metrics);
 
   return (
-    <div className="mt-4 border-t border-line pt-4">
+    <div className="mt-4 border-t border-line pt-4" data-testid="analytics-input">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-ink-950">Analytics Input</h3>
+        <div>
+          <h3 className="text-sm font-semibold text-ink-950">
+            Manual Analytics Fallback
+          </h3>
+          <p className="mt-1 text-xs text-ink-500">
+            {metrics.source === "youtube" ? "Synced from YouTube" : "Manual data"}
+          </p>
+        </div>
         <button
           data-testid="analytics-save-button"
           className="flex h-8 items-center justify-center gap-2 rounded-md bg-pitch-700 px-3 text-xs font-semibold text-white hover:bg-pitch-600"
@@ -1625,6 +2068,26 @@ function AnalyticsInput({
           }
         />
         <MetricInput
+          label="Likes"
+          min={0}
+          step={1}
+          testId="metric-likes-input"
+          value={metricsDraft.likes}
+          onChange={(value) =>
+            setMetricsDraft((current) => ({ ...current, likes: value }))
+          }
+        />
+        <MetricInput
+          label="Comments"
+          min={0}
+          step={1}
+          testId="metric-comments-input"
+          value={metricsDraft.comments}
+          onChange={(value) =>
+            setMetricsDraft((current) => ({ ...current, comments: value }))
+          }
+        />
+        <MetricInput
           label="Watch hours"
           min={0}
           step={0.25}
@@ -1635,6 +2098,16 @@ function AnalyticsInput({
               ...current,
               watchTimeHours: value
             }))
+          }
+        />
+        <MetricInput
+          label="Impressions"
+          min={0}
+          step={1}
+          testId="metric-impressions-input"
+          value={metricsDraft.impressions}
+          onChange={(value) =>
+            setMetricsDraft((current) => ({ ...current, impressions: value }))
           }
         />
         <MetricInput
@@ -1657,6 +2130,19 @@ function AnalyticsInput({
             setMetricsDraft((current) => ({
               ...current,
               averageViewDurationSeconds: value
+            }))
+          }
+        />
+        <MetricInput
+          label="Subs gained"
+          min={0}
+          step={1}
+          testId="metric-subscribers-gained-input"
+          value={metricsDraft.subscribersGained}
+          onChange={(value) =>
+            setMetricsDraft((current) => ({
+              ...current,
+              subscribersGained: value
             }))
           }
         />
@@ -1838,6 +2324,31 @@ function StatTile({
   );
 }
 
+function InsightTile({
+  detail,
+  label,
+  testId,
+  value
+}: {
+  detail: string;
+  label: string;
+  testId?: string;
+  value: string;
+}) {
+  return (
+    <div
+      className="rounded-lg border border-line bg-[#f8faf7] p-4"
+      data-testid={testId}
+    >
+      <p className="text-sm text-ink-500">{label}</p>
+      <p className="mt-2 line-clamp-2 min-h-10 text-base font-semibold leading-5 text-ink-950">
+        {value}
+      </p>
+      <p className="mt-2 text-sm text-pitch-700">{detail}</p>
+    </div>
+  );
+}
+
 function ScriptSection({ title, body }: { title: string; body: string }) {
   return (
     <div>
@@ -1961,11 +2472,173 @@ function TextAreaField({
   );
 }
 
+function mergeYouTubeVideosIntoIdeas(
+  ideas: VideoIdea[],
+  videos: YouTubeSyncedVideo[],
+  lastSyncedAt: string
+) {
+  const usedVideoIds = new Set<string>();
+  let matchedCount = 0;
+  const nextIdeas = ideas.map((idea) => {
+    const video = findMatchingYouTubeVideo(idea, videos, usedVideoIds);
+
+    if (!video) {
+      return idea;
+    }
+
+    usedVideoIds.add(video.videoId);
+    matchedCount += 1;
+    return applyYouTubeVideoToIdea(idea, video, lastSyncedAt);
+  });
+
+  return { ideas: nextIdeas, matchedCount };
+}
+
+function findMatchingYouTubeVideo(
+  idea: VideoIdea,
+  videos: YouTubeSyncedVideo[],
+  usedVideoIds: Set<string>
+) {
+  const urlVideoId = extractYouTubeVideoId(idea.publishedUrl);
+  const ideaTitleKey = normalizeTitleForMatch(idea.title);
+
+  return videos.find((video) => {
+    if (usedVideoIds.has(video.videoId)) {
+      return false;
+    }
+
+    return (
+      video.videoId === idea.youtubeVideoId ||
+      video.videoId === urlVideoId ||
+      normalizeTitleForMatch(video.title) === ideaTitleKey
+    );
+  });
+}
+
+function applyYouTubeVideoToIdea(
+  idea: VideoIdea,
+  video: YouTubeSyncedVideo,
+  lastSyncedAt: string
+): VideoIdea {
+  const statusChanged = idea.status !== "Published";
+  const productionEvents: ProductionEvent[] = statusChanged
+    ? [
+        {
+          id: `event-youtube-${video.videoId}-${lastSyncedAt}`,
+          fromStatus: idea.status,
+          toStatus: "Published",
+          note: "Matched during YouTube analytics sync",
+          createdAt: lastSyncedAt
+        },
+        ...(idea.productionEvents ?? [])
+      ]
+    : idea.productionEvents ?? [];
+
+  return {
+    ...idea,
+    status: "Published",
+    publishedAt: video.publishedAt ?? idea.publishedAt,
+    publishedUrl: video.url,
+    uploadedAt: idea.uploadedAt ?? video.publishedAt,
+    youtubeVideoId: video.videoId,
+    youtubeTitle: video.title,
+    metrics: {
+      views: video.views,
+      likes: video.likes,
+      comments: video.comments,
+      watchTimeHours: video.watchTimeHours,
+      ctr: video.ctr,
+      averageViewDurationSeconds: video.averageViewDurationSeconds,
+      impressions: video.impressions,
+      subscribersGained: video.subscribersGained,
+      source: "youtube",
+      updatedAt: lastSyncedAt
+    },
+    productionEvents
+  };
+}
+
+function extractYouTubeVideoId(value?: string) {
+  if (!value) {
+    return undefined;
+  }
+
+  const watchMatch = value.match(/[?&]v=([^&]+)/);
+  const shortMatch = value.match(/youtu\.be\/([^?&]+)/);
+  const shortsMatch = value.match(/youtube\.com\/shorts\/([^?&]+)/);
+  const embedMatch = value.match(/youtube\.com\/embed\/([^?&]+)/);
+
+  return watchMatch?.[1] ?? shortMatch?.[1] ?? shortsMatch?.[1] ?? embedMatch?.[1];
+}
+
+function normalizeTitleForMatch(value: string) {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function getYouTubeStatusMessage(
+  status: YouTubeConnectionStatus,
+  channel?: YouTubeChannelAnalytics
+) {
+  if (!status.configured) {
+    return "Add Google OAuth environment variables to enable YouTube sync.";
+  }
+
+  if (status.connected) {
+    return channel?.lastSyncedAt
+      ? `Connected to ${channel.title ?? "YouTube"}.`
+      : "YouTube connected. Sync analytics when ready.";
+  }
+
+  return "Manual analytics mode is ready until YouTube is connected.";
+}
+
+function getYouTubeUrlMessage(param: string | null, message: string | null) {
+  if (param === "connected") {
+    return "YouTube connected. Sync analytics when ready.";
+  }
+
+  if (param === "error") {
+    return message ? decodeURIComponent(message) : "YouTube connection failed.";
+  }
+
+  return null;
+}
+
+function clearYouTubeUrlMessage(param: string | null) {
+  if (param === "connected" || param === "error") {
+    window.history.replaceState(null, "", window.location.pathname);
+  }
+}
+
 function formatCompact(value: number) {
   return new Intl.NumberFormat("en", {
     notation: "compact",
     maximumFractionDigits: 1
   }).format(value);
+}
+
+function formatDuration(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    return "0:00";
+  }
+
+  const roundedSeconds = Math.round(seconds);
+  const minutes = Math.floor(roundedSeconds / 60);
+  const remainingSeconds = roundedSeconds % 60;
+
+  return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
+}
+
+function formatDateTime(value: string) {
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(new Date(value));
 }
 
 function formatShortDate(value: string) {

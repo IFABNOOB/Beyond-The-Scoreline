@@ -5,6 +5,7 @@ export const PRODUCTION_STATUSES = [
   "Voiceover",
   "Editing",
   "Thumbnail",
+  "Uploaded",
   "Published"
 ] as const;
 
@@ -60,9 +61,55 @@ export interface ThumbnailConcept {
 
 export interface VideoMetrics {
   views: number;
+  likes: number;
+  comments: number;
   watchTimeHours: number;
   ctr: number;
   averageViewDurationSeconds: number;
+  impressions: number;
+  subscribersGained: number;
+  source: "manual" | "youtube";
+  updatedAt?: string;
+}
+
+export interface YouTubeChannelAnalytics {
+  channelId?: string;
+  title?: string;
+  subscriberCount: number;
+  totalViews: number;
+  videoCount: number;
+  lastSyncedAt?: string;
+  dailyViews: Array<{
+    date: string;
+    views: number;
+  }>;
+}
+
+export interface YouTubeSyncedVideo {
+  videoId: string;
+  title: string;
+  publishedAt?: string;
+  url: string;
+  views: number;
+  likes: number;
+  comments: number;
+  watchTimeHours: number;
+  averageViewDurationSeconds: number;
+  impressions: number;
+  ctr: number;
+  subscribersGained: number;
+}
+
+export interface YouTubeConnectionStatus {
+  configured: boolean;
+  connected: boolean;
+}
+
+export interface YouTubeSyncResponse extends YouTubeConnectionStatus {
+  channel?: YouTubeChannelAnalytics;
+  videos: YouTubeSyncedVideo[];
+  lastSyncedAt?: string;
+  error?: string;
 }
 
 export interface ProductionEvent {
@@ -88,6 +135,9 @@ export interface VideoIdea {
   updatedAt: string;
   publishedAt?: string;
   publishedUrl?: string;
+  uploadedAt?: string;
+  youtubeVideoId?: string;
+  youtubeTitle?: string;
   metrics: VideoMetrics;
   scriptDraft?: ScriptDraft;
   titleOptions: TitleOption[];
@@ -97,4 +147,5 @@ export interface VideoIdea {
 
 export interface WorkspaceState {
   ideas: VideoIdea[];
+  youtubeChannel?: YouTubeChannelAnalytics;
 }

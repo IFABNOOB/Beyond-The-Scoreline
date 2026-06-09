@@ -23,9 +23,14 @@ export const seedIdeas: VideoIdea[] = [
     updatedAt: now,
     metrics: {
       views: 0,
+      likes: 0,
+      comments: 0,
       watchTimeHours: 0,
       ctr: 0,
-      averageViewDurationSeconds: 0
+      averageViewDurationSeconds: 0,
+      impressions: 0,
+      subscribersGained: 0,
+      source: "manual"
     },
     titleOptions: [],
     thumbnailConcepts: []
@@ -50,9 +55,14 @@ export const seedIdeas: VideoIdea[] = [
     updatedAt: now,
     metrics: {
       views: 0,
+      likes: 0,
+      comments: 0,
       watchTimeHours: 0,
       ctr: 0,
-      averageViewDurationSeconds: 0
+      averageViewDurationSeconds: 0,
+      impressions: 0,
+      subscribersGained: 0,
+      source: "manual"
     },
     titleOptions: [],
     thumbnailConcepts: []
@@ -77,9 +87,14 @@ export const seedIdeas: VideoIdea[] = [
     updatedAt: now,
     metrics: {
       views: 0,
+      likes: 0,
+      comments: 0,
       watchTimeHours: 0,
       ctr: 0,
-      averageViewDurationSeconds: 0
+      averageViewDurationSeconds: 0,
+      impressions: 0,
+      subscribersGained: 0,
+      source: "manual"
     },
     titleOptions: [],
     thumbnailConcepts: []
@@ -104,9 +119,14 @@ export const seedIdeas: VideoIdea[] = [
     updatedAt: now,
     metrics: {
       views: 0,
+      likes: 0,
+      comments: 0,
       watchTimeHours: 0,
       ctr: 0,
-      averageViewDurationSeconds: 0
+      averageViewDurationSeconds: 0,
+      impressions: 0,
+      subscribersGained: 0,
+      source: "manual"
     },
     titleOptions: [],
     thumbnailConcepts: []
@@ -131,9 +151,14 @@ export const seedIdeas: VideoIdea[] = [
     updatedAt: now,
     metrics: {
       views: 0,
+      likes: 0,
+      comments: 0,
       watchTimeHours: 0,
       ctr: 0,
-      averageViewDurationSeconds: 0
+      averageViewDurationSeconds: 0,
+      impressions: 0,
+      subscribersGained: 0,
+      source: "manual"
     },
     titleOptions: [],
     thumbnailConcepts: []
@@ -158,9 +183,14 @@ export const seedIdeas: VideoIdea[] = [
     updatedAt: now,
     metrics: {
       views: 0,
+      likes: 0,
+      comments: 0,
       watchTimeHours: 0,
       ctr: 0,
-      averageViewDurationSeconds: 0
+      averageViewDurationSeconds: 0,
+      impressions: 0,
+      subscribersGained: 0,
+      source: "manual"
     },
     titleOptions: [],
     thumbnailConcepts: []
@@ -185,9 +215,14 @@ export const seedIdeas: VideoIdea[] = [
     updatedAt: now,
     metrics: {
       views: 0,
+      likes: 0,
+      comments: 0,
       watchTimeHours: 0,
       ctr: 0,
-      averageViewDurationSeconds: 0
+      averageViewDurationSeconds: 0,
+      impressions: 0,
+      subscribersGained: 0,
+      source: "manual"
     },
     titleOptions: [],
     thumbnailConcepts: []
@@ -212,9 +247,14 @@ export const seedIdeas: VideoIdea[] = [
     updatedAt: now,
     metrics: {
       views: 0,
+      likes: 0,
+      comments: 0,
       watchTimeHours: 0,
       ctr: 0,
-      averageViewDurationSeconds: 0
+      averageViewDurationSeconds: 0,
+      impressions: 0,
+      subscribersGained: 0,
+      source: "manual"
     },
     titleOptions: [],
     thumbnailConcepts: []
@@ -223,7 +263,7 @@ export const seedIdeas: VideoIdea[] = [
     id: "idea-premier-league-took-over",
     title: "How the Premier League Took Over Football",
     category: "Football Business",
-    status: "Published",
+    status: "Uploaded",
     premise:
       "A league power story about television money, branding, global reach, and competitive entertainment.",
     angle: "Make the financial engine understandable by connecting it to what fans see every weekend.",
@@ -237,13 +277,17 @@ export const seedIdeas: VideoIdea[] = [
     targetDurationMinutes: 12,
     createdAt: now,
     updatedAt: now,
-    publishedAt: "2026-05-22T18:00:00.000Z",
-    publishedUrl: "https://youtube.com/@beyondthescoreline",
+    uploadedAt: "2026-05-22T18:00:00.000Z",
     metrics: {
-      views: 18420,
-      watchTimeHours: 1452,
-      ctr: 6.8,
-      averageViewDurationSeconds: 392
+      views: 0,
+      likes: 0,
+      comments: 0,
+      watchTimeHours: 0,
+      ctr: 0,
+      averageViewDurationSeconds: 0,
+      impressions: 0,
+      subscribersGained: 0,
+      source: "manual"
     },
     titleOptions: [],
     thumbnailConcepts: []
@@ -252,7 +296,7 @@ export const seedIdeas: VideoIdea[] = [
     id: "idea-man-united-after-ferguson",
     title: "What Happened to Manchester United After Ferguson",
     category: "Club Stories",
-    status: "Published",
+    status: "Uploaded",
     premise:
       "A post-dynasty story about succession, recruitment, managers, identity, and commercial pressure.",
     angle: "Treat the decline as a series of structural choices rather than one bad manager.",
@@ -266,13 +310,17 @@ export const seedIdeas: VideoIdea[] = [
     targetDurationMinutes: 11,
     createdAt: now,
     updatedAt: now,
-    publishedAt: "2026-05-30T18:00:00.000Z",
-    publishedUrl: "https://youtube.com/@beyondthescoreline",
+    uploadedAt: "2026-05-30T18:00:00.000Z",
     metrics: {
-      views: 26380,
-      watchTimeHours: 2310,
-      ctr: 7.4,
-      averageViewDurationSeconds: 418
+      views: 0,
+      likes: 0,
+      comments: 0,
+      watchTimeHours: 0,
+      ctr: 0,
+      averageViewDurationSeconds: 0,
+      impressions: 0,
+      subscribersGained: 0,
+      source: "manual"
     },
     titleOptions: [],
     thumbnailConcepts: []

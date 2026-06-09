@@ -31,6 +31,7 @@ create table if not exists public.video_ideas (
     'Voiceover',
     'Editing',
     'Thumbnail',
+    'Uploaded',
     'Published'
   )),
   premise text not null default '',
@@ -41,6 +42,9 @@ create table if not exists public.video_ideas (
   target_duration_minutes numeric(4,1) not null default 10.0,
   published_url text,
   published_at timestamptz,
+  uploaded_at timestamptz,
+  youtube_video_id text,
+  youtube_title text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   search_vector tsvector generated always as (
@@ -61,6 +65,15 @@ alter table public.video_ideas
 
 alter table public.video_ideas
   add column if not exists research_sources text[] not null default '{}';
+
+alter table public.video_ideas
+  add column if not exists uploaded_at timestamptz;
+
+alter table public.video_ideas
+  add column if not exists youtube_video_id text;
+
+alter table public.video_ideas
+  add column if not exists youtube_title text;
 
 drop index if exists video_ideas_search_idx;
 
@@ -133,11 +146,31 @@ create table if not exists public.analytics_snapshots (
   user_id uuid not null references auth.users(id) on delete cascade,
   idea_id bigint not null references public.video_ideas(id) on delete cascade,
   views integer not null default 0 check (views >= 0),
+  likes integer not null default 0 check (likes >= 0),
+  comments integer not null default 0 check (comments >= 0),
   watch_time_hours numeric(10,2) not null default 0 check (watch_time_hours >= 0),
   ctr numeric(5,2) not null default 0 check (ctr >= 0),
   average_view_duration_seconds integer not null default 0 check (average_view_duration_seconds >= 0),
+  impressions integer not null default 0 check (impressions >= 0),
+  subscribers_gained integer not null default 0 check (subscribers_gained >= 0),
+  source text not null default 'manual' check (source in ('manual', 'youtube')),
   recorded_at timestamptz not null default now()
 );
+
+alter table public.analytics_snapshots
+  add column if not exists likes integer not null default 0 check (likes >= 0);
+
+alter table public.analytics_snapshots
+  add column if not exists comments integer not null default 0 check (comments >= 0);
+
+alter table public.analytics_snapshots
+  add column if not exists impressions integer not null default 0 check (impressions >= 0);
+
+alter table public.analytics_snapshots
+  add column if not exists subscribers_gained integer not null default 0 check (subscribers_gained >= 0);
+
+alter table public.analytics_snapshots
+  add column if not exists source text not null default 'manual' check (source in ('manual', 'youtube'));
 
 create or replace function public.set_updated_at()
 returns trigger

@@ -102,9 +102,23 @@ function verifyAnalytics() {
   assert(summary.totalViews === 4000, "analytics sums published views");
   assert(summary.totalWatchTime === 200, "analytics sums published watch time");
   assert(summary.averageCtr === 8, "analytics averages published CTR");
+  assert(summary.averageViewDurationSeconds === 360, "analytics averages view duration");
+  assert(summary.bestPerformingVideo.id === "published-2", "analytics finds best video by views");
+  assert(summary.latestPublishedVideo.id === "published-1", "analytics finds latest video");
   assert(summary.uploadedLast30Days >= 1, "analytics counts recent uploads");
   assert(summary.uploadsPerWeek > 0, "analytics calculates upload frequency");
   assert(summary.latestUploadAt === today, "analytics finds latest upload");
+
+  const syncedSummary = analytics.getAnalyticsSummary(ideas, {
+    subscriberCount: 123,
+    totalViews: 9000,
+    videoCount: 2,
+    lastSyncedAt: "2026-06-06T00:00:00.000Z",
+    dailyViews: [{ date: today, views: 222 }]
+  });
+  assert(syncedSummary.totalSubscribers === 123, "analytics uses synced subscribers");
+  assert(syncedSummary.totalViews === 9000, "analytics uses synced channel views");
+  assert(syncedSummary.viewsOverTime[0].views === 222, "analytics uses synced daily views");
 
   const statusCounts = analytics.getStatusCounts(ideas);
   assert(statusCounts.length === types.PRODUCTION_STATUSES.length, "status counts cover every production stage");
@@ -116,12 +130,20 @@ function verifyAnalytics() {
     statusCounts.find((item) => item.status === "Script")?.count === 1,
     "status counts script-stage ideas"
   );
+  assert(
+    statusCounts.some((item) => item.status === "Uploaded"),
+    "status counts include uploaded stage"
+  );
 
   const categoryPerformance = analytics.getCategoryPerformance(ideas);
-  assert(categoryPerformance[0].category === "Tactics", "category performance sorts by views");
+  assert(categoryPerformance[0].category === "Transfers", "category performance sorts by published views");
   assert(
     categoryPerformance.some((item) => item.category === "Club Stories" && item.views === 1000),
     "category performance keeps category totals"
+  );
+  assert(
+    !categoryPerformance.some((item) => item.category === "Tactics"),
+    "category performance excludes draft metrics"
   );
 }
 
@@ -179,6 +201,7 @@ function verifyWorkspaceRules() {
 
   assert(workspace.elevateStatus("Idea", "Script") === "Script", "workspace status can advance");
   assert(workspace.elevateStatus("Published", "Script") === "Published", "workspace status does not regress");
+  assert(workspace.getNextStatus("Thumbnail") === "Uploaded", "workspace advances thumbnail to uploaded");
   assert(workspace.getNextStatus("Published") === "Published", "workspace next status caps at published");
 
   const previousIdea = createIdea({
@@ -203,6 +226,17 @@ function verifyWorkspaceRules() {
     transitioned.nextIdea.productionEvents[0].note === "Publishing details saved",
     "workspace stores production transition note"
   );
+
+  const uploaded = workspace.applyProductionTransition(
+    previousIdea,
+    { ...previousIdea, status: "Uploaded", updatedAt: "2026-06-06T12:00:00.000Z" },
+    "Upload saved",
+    { eventId: "event-upload", timestamp: "2026-06-06T12:30:00.000Z" }
+  );
+  assert(
+    uploaded.nextIdea.uploadedAt === "2026-06-06T12:30:00.000Z",
+    "workspace sets upload date when moving to uploaded"
+  );
   assert(
     workspace.applyProductionTransition(previousIdea, previousIdea).statusEvent === null,
     "workspace skips event when status is unchanged"
@@ -223,9 +257,24 @@ function verifyWorkspaceRules() {
   assert(metrics.watchTimeHours === 3.46, "workspace rounds watch time");
   assert(metrics.ctr === 0, "workspace clamps negative CTR");
   assert(metrics.averageViewDurationSeconds === 0, "workspace normalizes invalid average duration");
+  assert(metrics.likes === 0, "workspace fills missing likes");
+  assert(metrics.source === "manual", "workspace labels sanitized metrics as manual");
 }
 
 function createIdea(overrides) {
+  const metrics = {
+    views: 0,
+    likes: 0,
+    comments: 0,
+    watchTimeHours: 0,
+    ctr: 0,
+    averageViewDurationSeconds: 0,
+    impressions: 0,
+    subscribersGained: 0,
+    source: "manual",
+    ...(overrides.metrics ?? {})
+  };
+
   return {
     id: overrides.id,
     title: overrides.id,
@@ -240,7 +289,7 @@ function createIdea(overrides) {
     createdAt: "2026-06-06T00:00:00.000Z",
     updatedAt: "2026-06-06T00:00:00.000Z",
     publishedAt: overrides.publishedAt,
-    metrics: overrides.metrics,
+    metrics,
     titleOptions: [],
     thumbnailConcepts: []
   };

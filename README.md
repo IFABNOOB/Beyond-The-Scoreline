@@ -17,7 +17,8 @@ Your workspace is saved in browser `localStorage`, including:
 - Thumbnail concepts and saved concepts
 - Production history
 - Publishing details
-- Analytics inputs
+- Manual analytics inputs
+- Last synced YouTube analytics snapshots, if you connect YouTube
 
 Use the sidebar buttons to protect your work:
 
@@ -30,6 +31,7 @@ Use the sidebar buttons to protect your work:
 - TypeScript
 - Tailwind CSS
 - Browser localStorage for normal usage
+- Optional local Google OAuth and YouTube APIs
 - Optional future Supabase and Vercel support
 
 ## MVP Features
@@ -38,8 +40,10 @@ Use the sidebar buttons to protect your work:
 - Script generator for 8-12 minute football storytelling videos
 - Title generator with 20 CTR-focused, non-clickbait options
 - Thumbnail planner with visual concepts and text ideas
-- Production tracker from idea to published
-- Analytics dashboard for views, watch time, CTR, and upload frequency
+- Production tracker from idea to uploaded to published
+- Real YouTube analytics sync through Google OAuth
+- Manual analytics fallback when YouTube is not connected
+- Dashboard for subscribers, views, best/latest video, CTR, watch duration, views over time, and content pillar performance
 - JSON backup and restore for local data portability
 
 ## Getting Started
@@ -63,6 +67,23 @@ Use the sidebar buttons to protect your work:
    ```
 
 No `.env.local` file is needed for normal local use.
+
+## Optional YouTube Analytics Sync
+
+The app can connect to your own YouTube channel and sync real analytics while keeping the workspace local. Tokens are encrypted into the ignored `.local/` directory and are not included in backups.
+
+Create `.env.local` only when you want YouTube sync:
+
+```bash
+GOOGLE_CLIENT_ID=your-google-client-id
+GOOGLE_CLIENT_SECRET=your-google-client-secret
+GOOGLE_OAUTH_REDIRECT_URI=http://localhost:3000/api/youtube/auth/callback
+YOUTUBE_ANALYTICS_START_DATE=2020-01-01
+```
+
+Then run `npm run dev`, open the Analytics view, click **Connect YouTube**, and use **Sync YouTube Analytics**.
+
+See [docs/youtube-setup.md](docs/youtube-setup.md) for the Google Cloud project, YouTube Data API v3, YouTube Analytics API, OAuth credentials, environment variables, and local run steps.
 
 ## Backup And Restore
 
@@ -136,7 +157,7 @@ Capture desktop and mobile screenshots from the production app with a local Chro
 npm run qa:screenshots
 ```
 
-Run a browser-driven workflow check that confirms local backup controls, creates an idea, generates script/title/thumbnail outputs, publishes it, saves analytics, opens the tracker and analytics views, and confirms local persistence after reload:
+Run a browser-driven workflow check that confirms local backup controls, creates an idea, generates script/title/thumbnail outputs, publishes it, saves manual analytics, opens the tracker and analytics views, and confirms local persistence after reload:
 
 ```bash
 npm run qa:workflow
@@ -179,6 +200,7 @@ Before pushing publicly, run `npm run verify:release`, keep JSON backups outside
 See [docs/architecture.md](docs/architecture.md) for the folder structure and system design.
 See [docs/implementation-roadmap.md](docs/implementation-roadmap.md) for the build plan.
 See [docs/github-portfolio.md](docs/github-portfolio.md) for the local GitHub portfolio handoff.
+See [docs/youtube-setup.md](docs/youtube-setup.md) for optional YouTube OAuth and analytics sync.
 See [supabase/schema.sql](supabase/schema.sql) for the optional future database schema.
 See [docs/supabase-setup.md](docs/supabase-setup.md) for optional Supabase setup.
 See [docs/vercel-deployment.md](docs/vercel-deployment.md) for optional Vercel deployment.

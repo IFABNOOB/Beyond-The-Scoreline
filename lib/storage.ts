@@ -1,5 +1,10 @@
 import { seedIdeas } from "@/lib/seed-data";
-import type { VideoIdea, WorkspaceState } from "@/lib/types";
+import type {
+  VideoIdea,
+  VideoMetrics,
+  WorkspaceState,
+  YouTubeChannelAnalytics
+} from "@/lib/types";
 
 const STORAGE_KEY = "bts-workspace-v1";
 const BACKUP_SCHEMA_VERSION = 1;
@@ -10,6 +15,7 @@ export interface WorkspaceBackup {
   schemaVersion: typeof BACKUP_SCHEMA_VERSION;
   exportedAt: string;
   ideas: VideoIdea[];
+  youtubeChannel?: YouTubeChannelAnalytics;
 }
 
 export function loadWorkspaceState(): WorkspaceState {
@@ -28,7 +34,7 @@ export function loadWorkspaceState(): WorkspaceState {
       return { ideas: seedIdeas };
     }
 
-    return { ideas: parsed.ideas as VideoIdea[] };
+    return normalizeWorkspaceState(parsed);
   } catch {
     return { ideas: seedIdeas };
   }
@@ -42,17 +48,26 @@ export function saveWorkspaceState(state: WorkspaceState) {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
-export function createWorkspaceBackup(ideas: VideoIdea[]): WorkspaceBackup {
+export function createWorkspaceBackup(
+  ideas: VideoIdea[],
+  youtubeChannel?: YouTubeChannelAnalytics
+): WorkspaceBackup {
   return {
     appName: BACKUP_APP_NAME,
     schemaVersion: BACKUP_SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
-    ideas
+    ideas,
+    youtubeChannel
   };
 }
 
-export function serializeWorkspaceBackup(ideas: VideoIdea[]) {
-  return JSON.stringify(createWorkspaceBackup(ideas), null, 2);
+export function serializeWorkspaceBackup(state: WorkspaceState | VideoIdea[]) {
+  const workspaceState = Array.isArray(state) ? { ideas: state } : state;
+  return JSON.stringify(
+    createWorkspaceBackup(workspaceState.ideas, workspaceState.youtubeChannel),
+    null,
+    2
+  );
 }
 
 export function parseWorkspaceBackup(rawBackup: string): WorkspaceState {
@@ -70,7 +85,12 @@ export function parseWorkspaceBackup(rawBackup: string): WorkspaceState {
     throw new Error("Backup file is missing required video idea data.");
   }
 
-  return { ideas };
+  return normalizeWorkspaceState({
+    ideas,
+    youtubeChannel: isRecord(parsed)
+      ? (parsed.youtubeChannel as YouTubeChannelAnalytics | undefined)
+      : undefined
+  });
 }
 
 export function resetWorkspaceState() {
@@ -123,6 +143,59 @@ function isVideoIdeaLike(value: unknown): value is VideoIdea {
     Array.isArray(value.titleOptions) &&
     Array.isArray(value.thumbnailConcepts)
   );
+}
+
+function normalizeWorkspaceState(state: Partial<WorkspaceState>): WorkspaceState {
+  return {
+    ideas: Array.isArray(state.ideas) ? state.ideas.map(normalizeVideoIdea) : seedIdeas,
+    youtubeChannel: state.youtubeChannel
+      ? normalizeYouTubeChannel(state.youtubeChannel)
+      : undefined
+  };
+}
+
+function normalizeVideoIdea(idea: VideoIdea): VideoIdea {
+  return {
+    ...idea,
+    metrics: normalizeMetrics(idea.metrics)
+  };
+}
+
+function normalizeMetrics(metrics: Partial<VideoMetrics> | undefined): VideoMetrics {
+  return {
+    views: Math.max(0, Math.round(Number(metrics?.views ?? 0))),
+    likes: Math.max(0, Math.round(Number(metrics?.likes ?? 0))),
+    comments: Math.max(0, Math.round(Number(metrics?.comments ?? 0))),
+    watchTimeHours: Math.max(0, Number(metrics?.watchTimeHours ?? 0)),
+    ctr: Math.max(0, Number(metrics?.ctr ?? 0)),
+    averageViewDurationSeconds: Math.max(
+      0,
+      Math.round(Number(metrics?.averageViewDurationSeconds ?? 0))
+    ),
+    impressions: Math.max(0, Math.round(Number(metrics?.impressions ?? 0))),
+    subscribersGained: Math.max(0, Math.round(Number(metrics?.subscribersGained ?? 0))),
+    source: metrics?.source === "youtube" ? "youtube" : "manual",
+    updatedAt: metrics?.updatedAt
+  };
+}
+
+function normalizeYouTubeChannel(
+  channel: Partial<YouTubeChannelAnalytics>
+): YouTubeChannelAnalytics {
+  return {
+    channelId: channel.channelId,
+    title: channel.title,
+    subscriberCount: Math.max(0, Math.round(Number(channel.subscriberCount ?? 0))),
+    totalViews: Math.max(0, Math.round(Number(channel.totalViews ?? 0))),
+    videoCount: Math.max(0, Math.round(Number(channel.videoCount ?? 0))),
+    lastSyncedAt: channel.lastSyncedAt,
+    dailyViews: Array.isArray(channel.dailyViews)
+      ? channel.dailyViews.map((item) => ({
+          date: item.date,
+          views: Math.max(0, Math.round(Number(item.views ?? 0)))
+        }))
+      : []
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

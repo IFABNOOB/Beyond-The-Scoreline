@@ -28,15 +28,21 @@
 
 ### 4. Analytics
 
-- Add channel summary metrics
-- Add category and upload-frequency summaries
-- Add published-video performance list
+- Remove fake demo analytics
+- Add optional Google OAuth connection
+- Store OAuth tokens in ignored encrypted local files
+- Fetch channel statistics from YouTube Data API v3
+- Fetch video performance from YouTube Analytics API
+- Add manual analytics fallback when YouTube is not connected
+- Match synced YouTube uploads to local ideas
+- Add subscribers, views, best/latest video, average CTR, watch duration, views over time, and content pillar performance
 
 ### 5. Local Data Reliability
 
 - Autosave workspace changes to browser localStorage
 - Export the full workspace as a versioned JSON backup
 - Restore the full workspace from a JSON backup
+- Keep OAuth tokens out of JSON backups
 - Keep Supabase code isolated for future sync work
 
 ### 6. Optional Cloud Track
@@ -51,14 +57,13 @@
 
 - Keep local GitHub portfolio usage as the default
 - Configure Vercel project only when public deployment is needed
-- Add environment variables only for optional Supabase sync
+- Add environment variables only for optional YouTube sync or optional Supabase sync
 - Run production smoke test
 
 ## Phase 2: Workflow Expansion
 
 - Research database with sources and notes
 - AI-backed script drafts and title scoring
-- YouTube API analytics import
 - Editorial calendar
 - Script version history
 - Thumbnail asset upload through Supabase Storage

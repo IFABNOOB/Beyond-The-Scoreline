@@ -20,13 +20,14 @@ The project ignores:
 - `.next/`
 - `.env`, `.env*.local`
 - `.vercel/`
+- `.local/`
 - `.qa-screenshots/`
 - `.qa-workflow/`
 - `beyond-the-scoreline-backup-*.json`
 
 The `.gitattributes` file keeps text files on LF line endings for cleaner GitHub diffs across Windows and non-Windows environments.
 
-Do not commit personal backup JSON files, Supabase credentials, Vercel project metadata, or generated build output.
+Do not commit personal backup JSON files, Google OAuth tokens, Supabase credentials, Vercel project metadata, or generated build output.
 
 ## 3. Create The Local Git Repo
 
@@ -60,7 +61,7 @@ git push -u origin main
 In your GitHub repository description, use:
 
 ```text
-Local-first football YouTube production dashboard built with Next.js, TypeScript, Tailwind CSS, JSON backup/restore, and optional future Supabase sync.
+Local-first football YouTube production dashboard built with Next.js, TypeScript, Tailwind CSS, JSON backup/restore, real YouTube analytics sync, and optional future Supabase sync.
 ```
 
 Good README talking points:
@@ -69,6 +70,7 @@ Good README talking points:
 - Football storytelling workflow from idea to published video
 - Offline persistence through browser localStorage
 - JSON backup and restore for portability
+- Optional local YouTube OAuth sync for real channel analytics
 - Optional future Supabase and Vercel path without making cloud services required
 - Verification scripts for build, offline runtime, backup format, domain behavior, and rendered browser workflow
 

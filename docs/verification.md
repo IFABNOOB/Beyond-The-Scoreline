@@ -28,7 +28,7 @@ This command checks:
 - Browser workflow QA in Chrome or Edge
 - Desktop and mobile screenshot capture
 
-The browser workflow confirms the backup controls, creates a local idea, moves it from Idea to Research in the Production Tracker, generates a script, generates 20 title options, generates thumbnail concepts, saves analytics, publishes the video, checks tracker and analytics views, and confirms the idea survives a reload.
+The browser workflow confirms the backup controls, creates a local idea, moves it from Idea to Research in the Production Tracker, generates a script, generates 20 title options, generates thumbnail concepts, saves manual analytics, publishes the video, checks tracker and analytics views, and confirms the idea survives a reload.
 
 ## Requirement Evidence Map
 
@@ -37,10 +37,11 @@ The browser workflow confirms the backup controls, creates a local idea, moves i
 | Next.js, TypeScript, Tailwind | `npm run build`, `npx tsc --noEmit`, `app/`, `components/`, `tailwind.config.ts` |
 | Local-only usage | `components/workspace-app.tsx`, `lib/storage.ts`, `README.md`, `npm run verify:offline`, `npm run verify:mvp` |
 | Supabase optional future path | `lib/supabase.ts`, `lib/supabase-repository.ts`, `supabase/schema.sql`, `optionalDependencies`, `NEXT_PUBLIC_ENABLE_SUPABASE_SYNC`, `npm run verify:cloud-readiness` |
+| Optional YouTube sync | `lib/youtube-oauth.ts`, `lib/youtube-api.ts`, `app/api/youtube/*`, `docs/youtube-setup.md`, Analytics view |
 | Vercel optional deployment readiness | `vercel.json`, `npm run verify:prod`, `docs/vercel-deployment.md` |
 | Video idea database | `npm run qa:workflow`, `Video Idea Database` view |
 | Save ideas | `npm run verify:offline`, `npm run qa:workflow` creates an idea and confirms reload persistence |
-| Save scripts, titles, thumbnails, research notes, production history, analytics locally | `lib/storage.ts`, `components/workspace-app.tsx`, `npm run qa:workflow` |
+| Save scripts, titles, thumbnails, research notes, production history, manual analytics, and synced snapshots locally | `lib/storage.ts`, `components/workspace-app.tsx`, `npm run qa:workflow` |
 | Backup Data | `lib/storage.ts`, `Backup Data` button, `npm run verify:backup`, `npm run qa:workflow` |
 | Restore Data | `lib/storage.ts`, rendered Restore Data file input, `npm run verify:backup`, `npm run qa:workflow` restores the downloaded JSON backup |
 | Categorize, status, search/filter | `components/workspace-app.tsx`, `lib/workspace.ts`, `npm run verify:domain`, `npm run qa:workflow` verifies rendered search, category, and status filters |
@@ -49,7 +50,9 @@ The browser workflow confirms the backup controls, creates a local idea, moves i
 | 20 title options | `npm run verify:domain`, `npm run qa:workflow` verifies 20 generated title rows and selected-title state |
 | Thumbnail concepts and text ideas | `npm run verify:domain`, `npm run qa:workflow` verifies generated thumbnail concepts and save-toggle state |
 | Production tracker stages | `lib/types.ts`, `Production Tracker`, `npm run verify:domain`, `npm run qa:workflow` verifies the rendered Move control advances an idea and records the history event |
-| Analytics dashboard | `npm run verify:domain`, `npm run qa:workflow` verifies saved views, watch time, CTR, and upload-frequency totals appear in analytics |
+| Analytics dashboard | `npm run verify:domain`, `npm run qa:workflow` verifies saved manual views, CTR, watch duration, source labels, and published video rows appear in analytics |
+| Real YouTube analytics path | `docs/youtube-setup.md`, `app/api/youtube/sync/route.ts`, `lib/youtube-api.ts` |
+| Manual fallback labels | `components/workspace-app.tsx`, `Manual Analytics Fallback`, `Manual`, `Synced` |
 | Mobile responsive UI | `npm run qa:screenshots`, `.qa-screenshots/mobile.png` |
 | Clean modern UI | `docs/assets/bts-dashboard-concept.png`, `.qa-screenshots/desktop.png`, `.qa-screenshots/mobile.png` |
 | Scalable architecture | `lib/workspace.ts`, `lib/analytics.ts`, `lib/generators.ts`, `lib/storage.ts`, `npm run verify:domain`, `npm run verify:mvp` |

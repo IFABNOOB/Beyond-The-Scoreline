@@ -13,6 +13,7 @@ next-env.d.ts
 beyond-the-scoreline-backup-*.json
 
 .vercel/
+.local/
 .qa-screenshots/
 .qa-workflow/
 .DS_Store

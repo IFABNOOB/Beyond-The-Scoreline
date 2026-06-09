@@ -361,7 +361,12 @@ function buildWorkflowScript() {
       setValue(getByTestId("metric-watch-hours-input"), "250.5");
       setValue(getByTestId("metric-ctr-input"), "8.1");
       setValue(getByTestId("metric-average-view-duration-input"), "420");
+      await new Promise((resolve) => setTimeout(resolve, 150));
       clickByTestId("analytics-save-button");
+      await waitFor(
+        () => getSavedIdea(title)?.metrics?.views === 12345,
+        "manual analytics saved"
+      );
 
       setValue(
         getByTestId("published-url-input"),
@@ -389,24 +394,41 @@ function buildWorkflowScript() {
       await waitFor(
         () =>
           document.body.innerText.includes("Analytics Dashboard") &&
+          document.body.innerText.includes("Manual") &&
           document.body.innerText.includes("Published Videos") &&
           document.body.innerText.includes(title) &&
           document.body.innerText.includes("12.3K"),
         "analytics dashboard update"
       );
       await waitFor(
-        () =>
-          getStatNumber("analytics-views-stat") >= 12345 &&
-          getStatNumber("analytics-watch-time-stat") >= 250 &&
-          getStatNumber("analytics-ctr-stat") > 0 &&
-          getStatNumber("analytics-uploads-week-stat") > 0,
+        () => {
+          const averageDurationText = getByTestId(
+            "analytics-average-duration-stat"
+          ).innerText;
+          const views = getStatNumber("analytics-views-stat");
+          const ctr = getStatNumber("analytics-ctr-stat");
+          const hasManual = document.body.innerText.includes("Manual");
+          window.__workflowDebug = {
+            averageDurationText,
+            ctr,
+            hasManual,
+            views
+          };
+
+          return (
+            views >= 12300 &&
+            averageDurationText.includes("7:00") &&
+            ctr > 0 &&
+            hasManual
+          );
+        },
         "analytics metric totals"
       );
       analyticsMetricsVerified =
-        getStatNumber("analytics-views-stat") >= 12345 &&
-        getStatNumber("analytics-watch-time-stat") >= 250 &&
+        getStatNumber("analytics-views-stat") >= 12300 &&
+        getByTestId("analytics-average-duration-stat").innerText.includes("7:00") &&
         getStatNumber("analytics-ctr-stat") > 0 &&
-        getStatNumber("analytics-uploads-week-stat") > 0;
+        document.body.innerText.includes("Manual");
 
       clickByTestId("nav-ideas");
       await waitFor(() => document.body.innerText.includes("Video Idea Database"), "ideas view");
@@ -511,6 +533,15 @@ function buildWorkflowScript() {
       return value;
     }
 
+    function getSavedIdea(title) {
+      try {
+        const workspace = JSON.parse(localStorage.getItem("bts-workspace-v1") ?? "{}");
+        return workspace.ideas?.find((idea) => idea.title === title);
+      } catch {
+        return null;
+      }
+    }
+
     function setValue(element, value) {
       if (!element) {
         throw new Error("Cannot set missing input to " + value);
@@ -541,7 +572,10 @@ function buildWorkflowScript() {
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
 
-      throw new Error("Timed out waiting for " + label);
+      const debug = window.__workflowDebug
+        ? " " + JSON.stringify(window.__workflowDebug)
+        : "";
+      throw new Error("Timed out waiting for " + label + debug);
     }
   `;
 }

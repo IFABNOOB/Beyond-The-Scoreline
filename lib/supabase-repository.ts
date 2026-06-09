@@ -26,6 +26,9 @@ interface VideoIdeaRow {
   target_duration_minutes: number | string;
   published_url: string | null;
   published_at: string | null;
+  uploaded_at: string | null;
+  youtube_video_id: string | null;
+  youtube_title: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -63,9 +66,14 @@ interface ThumbnailConceptRow {
 interface AnalyticsSnapshotRow {
   idea_id: number;
   views: number;
+  likes: number | null;
+  comments: number | null;
   watch_time_hours: number | string;
   ctr: number | string;
   average_view_duration_seconds: number;
+  impressions: number | null;
+  subscribers_gained: number | null;
+  source: string | null;
   recorded_at: string;
 }
 
@@ -82,9 +90,14 @@ interface AnalyticsInsertRow {
   user_id: string;
   idea_id: number;
   views: number;
+  likes: number;
+  comments: number;
   watch_time_hours: number;
   ctr: number;
   average_view_duration_seconds: number;
+  impressions: number;
+  subscribers_gained: number;
+  source: "manual" | "youtube";
 }
 
 export async function getCurrentUser() {
@@ -216,7 +229,10 @@ export async function seedStarterWorkspace(userId: string) {
         priority: idea.priority,
         target_duration_minutes: idea.targetDurationMinutes,
         published_url: idea.publishedUrl ?? null,
-        published_at: idea.publishedAt ?? null
+        published_at: idea.publishedAt ?? null,
+        uploaded_at: idea.uploadedAt ?? null,
+        youtube_video_id: idea.youtubeVideoId ?? null,
+        youtube_title: idea.youtubeTitle ?? null
       }))
     )
     .select("*");
@@ -234,9 +250,14 @@ export async function seedStarterWorkspace(userId: string) {
         user_id: userId,
         idea_id: row.id,
         views: source.metrics.views,
+        likes: source.metrics.likes,
+        comments: source.metrics.comments,
         watch_time_hours: source.metrics.watchTimeHours,
         ctr: source.metrics.ctr,
-        average_view_duration_seconds: source.metrics.averageViewDurationSeconds
+        average_view_duration_seconds: source.metrics.averageViewDurationSeconds,
+        impressions: source.metrics.impressions,
+        subscribers_gained: source.metrics.subscribersGained,
+        source: source.metrics.source
       };
     })
     .filter((row): row is AnalyticsInsertRow => row !== null);
@@ -313,7 +334,10 @@ export async function updateRemoteIdea(userId: string, idea: VideoIdea) {
       priority: idea.priority,
       target_duration_minutes: idea.targetDurationMinutes,
       published_url: idea.publishedUrl ?? null,
-      published_at: idea.publishedAt ?? null
+      published_at: idea.publishedAt ?? null,
+      uploaded_at: idea.uploadedAt ?? null,
+      youtube_video_id: idea.youtubeVideoId ?? null,
+      youtube_title: idea.youtubeTitle ?? null
     })
     .eq("user_id", userId)
     .eq("id", ideaId);
@@ -515,9 +539,14 @@ export async function saveRemoteAnalyticsSnapshot(
       user_id: userId,
       idea_id: remoteIdeaId,
       views: metrics.views,
+      likes: metrics.likes,
+      comments: metrics.comments,
       watch_time_hours: metrics.watchTimeHours,
       ctr: metrics.ctr,
-      average_view_duration_seconds: metrics.averageViewDurationSeconds
+      average_view_duration_seconds: metrics.averageViewDurationSeconds,
+      impressions: metrics.impressions,
+      subscribers_gained: metrics.subscribersGained,
+      source: metrics.source
     })
     .select("*")
     .single();
@@ -591,6 +620,9 @@ function mapIdeaRow(
     updatedAt: row.updated_at,
     publishedAt: row.published_at ?? undefined,
     publishedUrl: row.published_url ?? undefined,
+    uploadedAt: row.uploaded_at ?? undefined,
+    youtubeVideoId: row.youtube_video_id ?? undefined,
+    youtubeTitle: row.youtube_title ?? undefined,
     metrics: nested.metrics,
     scriptDraft: nested.scriptDraft,
     titleOptions: nested.titleOptions,
@@ -634,9 +666,15 @@ function mapThumbnailConcept(row: ThumbnailConceptRow): ThumbnailConcept {
 function mapMetrics(row: AnalyticsSnapshotRow): VideoMetrics {
   return {
     views: row.views,
+    likes: row.likes ?? 0,
+    comments: row.comments ?? 0,
     watchTimeHours: Number(row.watch_time_hours),
     ctr: Number(row.ctr),
-    averageViewDurationSeconds: row.average_view_duration_seconds
+    averageViewDurationSeconds: row.average_view_duration_seconds,
+    impressions: row.impressions ?? 0,
+    subscribersGained: row.subscribers_gained ?? 0,
+    source: row.source === "youtube" ? "youtube" : "manual",
+    updatedAt: row.recorded_at
   };
 }
 
@@ -670,7 +708,12 @@ export function getUserLabel(user: SupabaseUser | null) {
 
 const emptyMetrics: VideoMetrics = {
   views: 0,
+  likes: 0,
+  comments: 0,
   watchTimeHours: 0,
   ctr: 0,
-  averageViewDurationSeconds: 0
+  averageViewDurationSeconds: 0,
+  impressions: 0,
+  subscribersGained: 0,
+  source: "manual"
 };

@@ -58,11 +58,20 @@ const sampleIdea = {
   updatedAt: "2026-06-06T00:00:00.000Z",
   publishedAt: "2026-06-06",
   publishedUrl: "https://youtube.com/watch?v=backup-test",
+  uploadedAt: "2026-06-05T12:00:00.000Z",
+  youtubeVideoId: "backup-test",
+  youtubeTitle: "Backup Test Synced Title",
   metrics: {
     views: 12345,
+    likes: 1200,
+    comments: 98,
     watchTimeHours: 250.5,
     ctr: 8.1,
-    averageViewDurationSeconds: 420
+    averageViewDurationSeconds: 420,
+    impressions: 152407,
+    subscribersGained: 33,
+    source: "youtube",
+    updatedAt: "2026-06-07T00:00:00.000Z"
   },
   scriptDraft: {
     hook: "Hook",
@@ -102,19 +111,39 @@ const sampleIdea = {
   ]
 };
 
-const serialized = serializeWorkspaceBackup([sampleIdea]);
+const sampleChannel = {
+  channelId: "channel-backup-test",
+  title: "Beyond The Scoreline",
+  subscriberCount: 1000,
+  totalViews: 50000,
+  videoCount: 12,
+  lastSyncedAt: "2026-06-07T00:00:00.000Z",
+  dailyViews: [{ date: "2026-06-06", views: 1234 }]
+};
+
+const serialized = serializeWorkspaceBackup({
+  ideas: [sampleIdea],
+  youtubeChannel: sampleChannel
+});
 const parsed = JSON.parse(serialized);
 const restored = parseWorkspaceBackup(serialized);
+const legacySerialized = serializeWorkspaceBackup([sampleIdea]);
+const legacyRestored = parseWorkspaceBackup(legacySerialized);
 
 assert(parsed.appName === "Beyond The Scoreline", "backup app name");
 assert(parsed.schemaVersion === 1, "backup schema version");
 assert(typeof parsed.exportedAt === "string", "backup export timestamp");
+assert(parsed.youtubeChannel.channelId === "channel-backup-test", "backup channel snapshot");
 assert(restored.ideas.length === 1, "restored idea count");
 assert(restored.ideas[0].scriptDraft.hook === "Hook", "restored script draft");
 assert(restored.ideas[0].titleOptions[0].selected, "restored title selection");
 assert(restored.ideas[0].thumbnailConcepts[0].saved, "restored thumbnail save");
 assert(restored.ideas[0].productionEvents[0].toStatus === "Published", "restored production event");
 assert(restored.ideas[0].metrics.views === 12345, "restored analytics");
+assert(restored.ideas[0].metrics.source === "youtube", "restored analytics source");
+assert(restored.ideas[0].youtubeVideoId === "backup-test", "restored YouTube match");
+assert(restored.youtubeChannel.totalViews === 50000, "restored channel analytics");
+assert(legacyRestored.ideas[0].id === sampleIdea.id, "legacy idea-array backups still restore");
 
 expectRejected("{not json}", "valid Beyond The Scoreline JSON backup");
 expectRejected(

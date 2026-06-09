@@ -17,7 +17,6 @@ function verifyRuntimeBoundaries() {
     "@/lib/supabase",
     "@/lib/supabase-repository",
     "@supabase/supabase-js",
-    "fetch(",
     "next/font",
     "process.env.NEXT_PUBLIC_SUPABASE"
   ];
@@ -45,6 +44,14 @@ function verifyRuntimeBoundaries() {
   assert(
     !activeRuntimeFiles.includes("lib/supabase-repository.ts"),
     "runtime graph excludes Supabase repository"
+  );
+  assert(
+    !activeRuntimeFiles.includes("lib/youtube-oauth.ts"),
+    "runtime graph excludes local YouTube OAuth token storage"
+  );
+  assert(
+    !activeRuntimeFiles.includes("lib/youtube-api.ts"),
+    "runtime graph excludes server YouTube API client"
   );
 }
 
@@ -74,10 +81,22 @@ function verifyStorageBehavior() {
     "empty localStorage loads seed ideas"
   );
 
-  storageModule.saveWorkspaceState({ ideas: [restoredIdea] });
+  storageModule.saveWorkspaceState({
+    ideas: [restoredIdea],
+    youtubeChannel: {
+      subscriberCount: 25,
+      totalViews: 1000,
+      videoCount: 3,
+      dailyViews: [{ date: "2026-06-06", views: 100 }]
+    }
+  });
   assert(
     storageModule.loadWorkspaceState().ideas[0].id === "restored-idea",
     "saved workspace loads from localStorage"
+  );
+  assert(
+    storageModule.loadWorkspaceState().youtubeChannel.totalViews === 1000,
+    "saved YouTube channel snapshot loads from localStorage"
   );
 
   localStorageMap.set("bts-workspace-v1", "not json");
@@ -208,9 +227,14 @@ function createIdea(id, title) {
     updatedAt: "2026-06-06T00:00:00.000Z",
     metrics: {
       views: 0,
+      likes: 0,
+      comments: 0,
       watchTimeHours: 0,
       ctr: 0,
-      averageViewDurationSeconds: 0
+      averageViewDurationSeconds: 0,
+      impressions: 0,
+      subscribersGained: 0,
+      source: "manual"
     },
     titleOptions: [],
     thumbnailConcepts: []

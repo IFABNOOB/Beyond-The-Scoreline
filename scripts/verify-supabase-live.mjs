@@ -111,9 +111,14 @@ try {
     user_id: userId,
     idea_id: ideaId,
     views: 1200,
+    likes: 120,
+    comments: 14,
     watch_time_hours: 85.5,
     ctr: 6.4,
-    average_view_duration_seconds: 312
+    average_view_duration_seconds: 312,
+    impressions: 18750,
+    subscribers_gained: 8,
+    source: "manual"
   });
 
   const update = await supabase

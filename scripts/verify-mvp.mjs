@@ -24,6 +24,14 @@ const checks = [
   fileExists("docs/supabase-setup.md"),
   fileExists("docs/verification.md"),
   fileExists("docs/vercel-deployment.md"),
+  fileExists("docs/youtube-setup.md"),
+  fileExists("lib/youtube-api.ts"),
+  fileExists("lib/youtube-oauth.ts"),
+  fileExists("app/api/youtube/auth/start/route.ts"),
+  fileExists("app/api/youtube/auth/callback/route.ts"),
+  fileExists("app/api/youtube/status/route.ts"),
+  fileExists("app/api/youtube/sync/route.ts"),
+  fileExists("app/api/youtube/disconnect/route.ts"),
   fileExists("scripts/clean-next-cache.mjs"),
   fileExists("scripts/capture-ui-screenshots.mjs"),
   fileExists("scripts/verify-browser-workflow.mjs"),
@@ -51,6 +59,7 @@ const checks = [
     ".env*.local",
     "next-env.d.ts",
     ".vercel/",
+    ".local/",
     ".qa-screenshots/",
     ".qa-workflow/",
     "beyond-the-scoreline-backup-*.json"
@@ -68,11 +77,15 @@ const checks = [
     "Production History",
     "Analytics Dashboard",
     "analytics-views-stat",
-    "analytics-watch-time-stat",
+    "analytics-subscribers-stat",
+    "analytics-average-duration-stat",
     "analytics-ctr-stat",
-    "analytics-uploads-week-stat",
-    "Upload Frequency",
-    "Uploads/week",
+    "YouTube Tracking",
+    "Sync YouTube Analytics",
+    "YouTube Video Matching",
+    "Manual Analytics Fallback",
+    "Last synced at",
+    "Synced from YouTube",
     "handleAddIdea",
     "handleGenerateScript",
     "handleGenerateTitles",
@@ -85,8 +98,9 @@ const checks = [
     "selected-idea-panel",
     "handleMetricsSave",
     "handlePublishingChange",
+    "handleSyncYouTubeAnalytics",
+    "handleMatchYouTubeVideo",
     "applyProductionTransition",
-    "Analytics Input",
     "Publishing Details",
     "Published URL",
     "Published Date",
@@ -118,7 +132,8 @@ const checks = [
     "createWorkspaceBackup",
     "serializeWorkspaceBackup",
     "parseWorkspaceBackup",
-    "localStorage"
+    "localStorage",
+    "youtubeChannel"
   ]),
   sourceHas("lib/types.ts", [
     '"Idea"',
@@ -127,7 +142,11 @@ const checks = [
     '"Voiceover"',
     '"Editing"',
     '"Thumbnail"',
+    '"Uploaded"',
     '"Published"',
+    "YouTubeSyncedVideo",
+    "YouTubeConnectionStatus",
+    "YouTubeSyncResponse",
     '"Club Stories"',
     '"Player Stories"',
     '"Football Business"',
@@ -136,7 +155,7 @@ const checks = [
     '"Transfers"',
     '"Controversies"'
   ]),
-  arrayLengthAtLeast("lib/types.ts", "PRODUCTION_STATUSES", 7),
+  arrayLengthAtLeast("lib/types.ts", "PRODUCTION_STATUSES", 8),
   arrayLengthAtLeast("lib/types.ts", "IDEA_CATEGORIES", 7),
   arrayLengthAtLeast("lib/generators.ts", "titleAngles", 20),
   sourceHas("lib/generators.ts", [
@@ -161,7 +180,8 @@ const checks = [
     "applyProductionTransition",
     "parseSourceLines",
     "sanitizeMetrics",
-    "emptyNewIdea"
+    "emptyNewIdea",
+    "uploadedAt"
   ]),
   sourceHas("lib/supabase-repository.ts", [
     "fetchWorkspace",
@@ -193,6 +213,11 @@ const checks = [
     "from_status text",
     "to_status text not null",
     "create table if not exists public.analytics_snapshots",
+    "Uploaded",
+    "youtube_video_id text",
+    "likes integer not null default 0",
+    "impressions integer not null default 0",
+    "source text not null default 'manual'",
     "research_notes text not null default ''",
     "research_sources text[] not null default '{}'",
     "search_vector tsvector",
@@ -226,6 +251,9 @@ const checks = [
     "Optional Future Supabase Sync",
     "clears the generated `.next` directory",
     "types/next.d.ts",
+    "docs/youtube-setup.md",
+    "Sync YouTube Analytics",
+    "Manual analytics fallback",
     "GitHub Portfolio Handoff",
     "docs/github-portfolio.md",
     "beyond-the-scoreline-backup-*.json"
@@ -243,12 +271,27 @@ const checks = [
     "git push -u origin main",
     "optional future Supabase sync"
   ]),
+  sourceHas("docs/youtube-setup.md", [
+    "YouTube Data API v3",
+    "YouTube Analytics API",
+    "OAuth client ID",
+    "GOOGLE_CLIENT_ID",
+    "GOOGLE_CLIENT_SECRET",
+    "GOOGLE_OAUTH_REDIRECT_URI",
+    "Sync YouTube Analytics",
+    ".local/youtube-token.enc.json"
+  ]),
   sourceHas(".env.example", [
     "NEXT_PUBLIC_ENABLE_SUPABASE_SYNC=0",
     "NEXT_PUBLIC_SUPABASE_URL=",
     "NEXT_PUBLIC_SUPABASE_ANON_KEY=",
     "SUPABASE_TEST_EMAIL=",
-    "SUPABASE_TEST_PASSWORD="
+    "SUPABASE_TEST_PASSWORD=",
+    "GOOGLE_CLIENT_ID=",
+    "GOOGLE_CLIENT_SECRET=",
+    "GOOGLE_OAUTH_REDIRECT_URI=",
+    "YOUTUBE_ANALYTICS_START_DATE=",
+    "YOUTUBE_TOKEN_ENCRYPTION_KEY="
   ]),
   sourceHas("lib/duration.ts", [
     "MIN_VIDEO_DURATION_MINUTES = 8",
@@ -259,7 +302,11 @@ const checks = [
   sourceHas("lib/analytics.ts", [
     "uploadedLast30Days",
     "uploadsPerWeek",
-    "latestUploadAt"
+    "latestUploadAt",
+    "bestPerformingVideo",
+    "viewsOverTime",
+    "manualMetricCount",
+    "syncedMetricCount"
   ]),
   sourceHas("scripts/verify-supabase-live.mjs", [
     "signInWithPassword",
@@ -309,8 +356,8 @@ const checks = [
     "Tracker move verified",
     "trackerMoveVerified",
     "Analytics metrics verified",
-    "analytics-watch-time-stat",
-    "analytics-uploads-week-stat",
+    "analytics-average-duration-stat",
+    "Manual",
     "idea-search-input",
     "category-filter-select",
     "status-filter-select",
@@ -354,9 +401,10 @@ const checks = [
     "Offline runtime verification passed",
     "collectRuntimeFiles",
     "runtime graph excludes Supabase client",
+    "runtime graph excludes local YouTube OAuth token storage",
+    "runtime graph excludes server YouTube API client",
     "saved workspace loads from localStorage",
     "reset removes saved local workspace",
-    "fetch(",
     "next/font"
   ]),
   sourceHas("scripts/verify-cloud-readiness.mjs", [
@@ -402,6 +450,8 @@ const checks = [
     "lib/workspace.ts",
     "npm run verify:supabase",
     "optional future cloud contract",
+    "Real YouTube analytics path",
+    "Manual fallback labels",
     "optional future cloud-sync proof"
   ]),
   sourceHas("docs/completion-audit.md", [
@@ -414,6 +464,7 @@ const checks = [
     "clears generated `.next` output",
     "types/next.d.ts",
     "Optional cloud readiness",
+    "YouTube analytics sync",
     "SDK is not a regular app dependency",
     "npm run verify:release"
   ])

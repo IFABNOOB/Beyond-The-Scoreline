@@ -11,6 +11,12 @@ The MVP is a single Next.js app with a local-first data layer and optional futur
 ```text
 Beyond-The-Scoreline/
   app/
+    api/youtube/
+      auth/callback/route.ts
+      auth/start/route.ts
+      disconnect/route.ts
+      status/route.ts
+      sync/route.ts
     globals.css
     layout.tsx
     page.tsx
@@ -23,6 +29,7 @@ Beyond-The-Scoreline/
     implementation-roadmap.md
     supabase-setup.md
     vercel-deployment.md
+    youtube-setup.md
   lib/
     analytics.ts
     generators.ts
@@ -32,6 +39,8 @@ Beyond-The-Scoreline/
     supabase.ts
     types.ts
     workspace.ts
+    youtube-api.ts
+    youtube-oauth.ts
   public/
     pitch-grid.svg
   scripts/
@@ -103,33 +112,50 @@ Tracks every idea through:
 4. Voiceover
 5. Editing
 6. Thumbnail
-7. Published
+7. Uploaded
+8. Published
 
 Stage changes are also captured as production history events so the creator can see how an idea moved through the pipeline. In the local MVP, these events are stored with each idea and included in JSON backups.
 
-Published videos can store a YouTube URL and publish date from the selected idea inspector. The publish date powers upload-frequency analytics.
+Uploaded videos can store a YouTube URL before publication. Published videos can store a YouTube URL and publish date from the selected idea inspector, or be matched automatically during a YouTube sync.
 
 ### Analytics Dashboard
 
 Summarizes:
 
-- Views
-- Watch time
-- CTR
-- Upload frequency
-- Best performing categories
+- Total subscribers
+- Total views
+- Best performing video
+- Latest published video
+- Average CTR
+- Average watch duration
+- Views over time
+- Performance by content pillar
 
-Upload frequency includes uploads this month, uploads in the last 30 days, weekly pace, and latest publish date.
+There are no fake analytics in the dashboard. Metrics come from one of two clearly labeled sources:
 
-The selected idea inspector captures views, watch time, CTR, and average view duration. Those analytics live locally with each idea and are included in JSON backups.
+- **Synced** data from the YouTube Data API and YouTube Analytics API
+- **Manual** data entered in the selected idea inspector when YouTube is not connected
 
 ## Data Strategy
 
-Browser `localStorage` is the source of truth for normal personal usage. The `VideoIdea` domain model stores ideas, scripts, titles, thumbnail concepts, research notes, production history, publishing details, and analytics in one workspace state.
+Browser `localStorage` is the source of truth for normal personal usage. The `VideoIdea` domain model stores ideas, scripts, titles, thumbnail concepts, research notes, production history, publishing details, manual metrics, synced YouTube metrics, and YouTube video matches in one workspace state.
 
 Workspace rules that should not be tied to rendering live in `lib/workspace.ts`: idea creation, search/filter logic, production transitions, source parsing, and analytics input sanitizing. Keeping those rules outside the React component makes the MVP easier to extend with cloud sync, AI services, or a calendar later.
 
-The sidebar includes **Backup Data** and **Restore Data** controls. Backup exports a versioned JSON file containing the full workspace, and restore imports that JSON back into local storage.
+The sidebar includes **Backup Data** and **Restore Data** controls. Backup exports a versioned JSON file containing the full workspace and last synced analytics snapshots, and restore imports that JSON back into local storage. Google OAuth tokens are not part of the JSON backup.
+
+## YouTube Integration
+
+The YouTube integration is local-first and optional:
+
+- `lib/youtube-oauth.ts` handles Google OAuth URLs, token exchange, refresh, and encrypted local token storage.
+- `lib/youtube-api.ts` fetches channel details, upload metadata, video statistics, video analytics, and daily views.
+- `app/api/youtube/*` route handlers keep tokens on the server side of the local Next.js app.
+- `.local/youtube-token.enc.json` stores encrypted OAuth tokens for local development.
+- `.local/youtube-token-key` stores the generated local encryption key when `YOUTUBE_TOKEN_ENCRYPTION_KEY` is not set.
+
+The client only receives sanitized channel/video analytics responses. It stores matched analytics snapshots in `localStorage` so the dashboard remains useful after a sync and still works when disconnected.
 
 Supabase code is retained as an optional future feature path in `lib/supabase.ts`, `lib/supabase-repository.ts`, and `supabase/schema.sql`. The SDK is listed in `optionalDependencies`, and the helper loads it dynamically only when `NEXT_PUBLIC_ENABLE_SUPABASE_SYNC=1` and credentials are configured, so cloud sync does not become active during normal local use.
 
@@ -166,4 +192,4 @@ Optional Vercel/Supabase deployment remains possible later:
 
 ## Future Architecture
 
-Phase 2 can add authenticated workspaces, AI generation services, YouTube API imports, editorial calendars, collaboration, asset storage, and automated performance reports without replacing the MVP structure.
+Phase 2 can add authenticated workspaces, AI generation services, editorial calendars, collaboration, asset storage, and automated performance reports without replacing the MVP structure.
