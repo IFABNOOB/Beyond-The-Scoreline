@@ -520,8 +520,8 @@ export function WorkspaceApp() {
   }
 
   return (
-    <div className="min-h-screen overflow-x-hidden px-3 py-3 sm:px-5 sm:py-5 lg:px-8">
-      <div className="mx-auto flex w-full min-w-0 max-w-[1540px] flex-col gap-4 lg:flex-row lg:gap-6">
+    <div className="min-h-screen overflow-x-hidden px-2 py-2 sm:px-3 sm:py-3 lg:px-4">
+      <div className="flex w-full min-w-0 max-w-none flex-col gap-3 lg:flex-row lg:gap-4">
         <Sidebar
           activeView={activeView}
           analyticsSummary={analyticsSummary}
@@ -544,7 +544,7 @@ export function WorkspaceApp() {
             onStatusFilterChange={setStatusFilter}
           />
 
-          <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="mt-3 grid gap-3 xl:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_380px]">
             <div className="min-w-0 space-y-4">
               <OverviewBand
                 analyticsSummary={analyticsSummary}
@@ -656,8 +656,8 @@ function Sidebar({
   onViewChange: (view: ActiveView) => void;
 }) {
   return (
-    <aside className="w-full min-w-0 lg:sticky lg:top-5 lg:h-[calc(100vh-2.5rem)] lg:w-72 lg:shrink-0">
-      <div className="flex h-full min-w-0 flex-col rounded-lg border border-line bg-white/92 p-3 shadow-panel backdrop-blur">
+    <aside className="w-full min-w-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:w-60 lg:shrink-0 lg:overflow-y-auto xl:w-64">
+      <div className="flex min-w-0 flex-col rounded-lg border border-line bg-white/92 p-3 shadow-panel backdrop-blur">
         <div className="flex items-center gap-3 border-b border-line pb-4">
           <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-ink-950 text-white">
             <Youtube className="h-5 w-5" aria-hidden="true" />
@@ -688,9 +688,9 @@ function Sidebar({
           ))}
         </nav>
 
-        <div className="mt-4 hidden flex-1 rounded-lg bg-[#f6f8f5] p-3 lg:block">
-          <div className="h-28 rounded-md border border-[#d5e3dc] bg-[url('/pitch-grid.svg')] bg-cover bg-center" />
-          <div className="mt-4 grid grid-cols-2 gap-2">
+        <div className="mt-3 hidden rounded-lg bg-[#f6f8f5] p-2.5 lg:block">
+          <div className="h-20 rounded-md border border-[#d5e3dc] bg-[url('/pitch-grid.svg')] bg-cover bg-center xl:h-24" />
+          <div className="mt-3 grid grid-cols-2 gap-2">
             <MetricBlock label="Views" value={formatCompact(analyticsSummary.totalViews)} />
             <MetricBlock label="Videos" value={String(analyticsSummary.publishedCount)} />
             <MetricBlock
